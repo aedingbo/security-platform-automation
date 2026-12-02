@@ -1,6 +1,6 @@
 # Site-in-a-Pipeline
 
-**Infrastructure-as-code platform that stands up, secures, monitors, and self-heals a data center site's physical security stack — so onboarding a new site is a pipeline run, not a project.**
+**Infrastructure-as-code platform that stands up, secures, monitors, and self-heals a data center site's physical security stack, so onboarding a new site is a pipeline run, not a project.**
 
 ![Status](https://img.shields.io/badge/status-in%20development-orange)
 ![IaC](https://img.shields.io/badge/IaC-Terraform%20%7C%20Packer%20%7C%20Ansible%20%7C%20DSC-blue)
@@ -13,12 +13,12 @@
 
 ### The Problem
 
-Physical security for data centers — cameras, access control, IoT sensors, and the Windows servers that run them — is still managed the way it was when companies had one building:
+Physical security for data centers, including cameras, access control, IoT sensors, and the Windows servers that run them, is still managed the way it was when companies had one building:
 
 - **Sites are built by hand.** Every new campus means someone follows a runbook to provision servers, install software, and register hundreds of devices. It is slow, inconsistent, and doesn't scale when you are opening sites across continents.
-- **Changes are risky.** There is rarely a tested, versioned path to production for security infrastructure, so a bad change is discovered by an outage — and rolled back by hand.
+- **Changes are risky.** There is rarely a tested, versioned path to production for security infrastructure, so a bad change is discovered by an outage, and rolled back by hand.
 - **Windows fleets drift.** Security servers slowly fall out of their hardened configuration and fall behind on patches, and nobody notices until an audit or an incident.
-- **On-call doesn't scale.** When a camera goes offline or a service crashes, a human gets paged and fixes it manually — the same fix, over and over.
+- **On-call doesn't scale.** When a camera goes offline or a service crashes, a human gets paged and fixes it manually, applying the same fix over and over.
 - **Security events are noisy.** Devices emit duplicate, inconsistent events with no single, authenticated, auditable place to consume them.
 
 ### The Solution
@@ -30,28 +30,28 @@ A single, reproducible platform where **one pipeline run stands up an entire sit
 | Sites built by hand | **Terraform + Packer** provision a Windows Server fleet from a golden image; **Docker Compose** deploys the security stack from a single site config |
 | Risky changes | **GitHub Actions** pipeline tests, versions, deploys, smoke-tests, and **automatically rolls back** a failed release |
 | Windows drift & patching | **Ansible + PowerShell DSC** enforce a compliance baseline, **detect drift within seconds**, and a **Chocolatey patch pipeline** rolls updates out canary-first with automatic halt |
-| Manual on-call | **Prometheus alerts trigger automated remediation** — services and devices recover without a human |
+| Manual on-call | **Prometheus alerts trigger automated remediation**, so services and devices recover without a human |
 | Noisy security events | An **integration service** consumes **Frigate** (open-source NVR) events over **MQTT** and its **REST API**, then normalizes, de-duplicates, authenticates, audits, and exposes them |
 | Device onboarding | **Automated onboarding** registers cameras/IoT devices in seconds, including a **self-service portal for non-engineers** on the security team |
 
 ### Results
 
-> Every number below is produced by the reproducible benchmark suite in [`benchmarks/`](benchmarks/) and traced to raw result files. Manual baselines were measured by performing the same task by hand on the same lab, before automation was built. **Results are filled in only after measurement — nothing here is estimated.**
+> Every number below is produced by the reproducible benchmark suite in [`benchmarks/`](benchmarks/) and traced to raw result files. Manual baselines were measured by performing the same task by hand on the same lab, before automation was built. **Results are filled in only after measurement, and nothing here is estimated.**
 
 | Metric | Manual baseline | Automated | Target | Status |
 |---|---|---|---|---|
-| Infrastructure provisioning time (3 Windows VMs) | — | — | ≥ 90% reduction | Pending |
-| Manual administrative steps per site deploy | — | — | ≥ 85% reduction | Pending |
-| Security device onboarding time | — | — | ≥ 90% reduction | Pending |
-| Mean time to recovery (MTTR) | — | — | ≥ 80% reduction | Pending |
-| Manual incident interventions | — | — | ≥ 80% reduction | Pending |
-| Configuration drift detection | — | — | ≤ 30 s | Pending |
-| Security event processing latency (p95) | — | — | < 1 s | Pending |
-| Failed deployment recovery (auto-rollback) | — | — | ≤ 2 min | Pending |
-| Consecutive successful deployments | — | — | 10 / 10 | Pending |
-| Unauthorized requests rejected (security test suite) | — | — | 100% | Pending |
-| Windows configuration compliance (lab fleet) | — | — | 100% | Pending |
-| Security event delivery success (10,000 events) | — | — | ≥ 99.9% | Pending |
+| Infrastructure provisioning time (3 Windows VMs) | TBD | TBD | ≥ 90% reduction | Pending |
+| Manual administrative steps per site deploy | TBD | TBD | ≥ 85% reduction | Pending |
+| Security device onboarding time | TBD | TBD | ≥ 90% reduction | Pending |
+| Mean time to recovery (MTTR) | TBD | TBD | ≥ 80% reduction | Pending |
+| Manual incident interventions | TBD | TBD | ≥ 80% reduction | Pending |
+| Configuration drift detection | TBD | TBD | ≤ 30 s | Pending |
+| Security event processing latency (p95) | TBD | TBD | < 1 s | Pending |
+| Failed deployment recovery (auto-rollback) | TBD | TBD | ≤ 2 min | Pending |
+| Consecutive successful deployments | TBD | TBD | 10 / 10 | Pending |
+| Unauthorized requests rejected (security test suite) | TBD | TBD | 100% | Pending |
+| Windows configuration compliance (lab fleet) | TBD | TBD | 100% | Pending |
+| Security event delivery success (10,000 events) | TBD | TBD | ≥ 99.9% | Pending |
 
 **Test workload:** 3 Windows Server 2022 VMs · 100 simulated IoT devices · 10,000 synthetic security events · virtual cameras streaming prerecorded footage.
 
@@ -192,7 +192,7 @@ This project was built with an AI pair-programming assistant. To be transparent 
 
 - This is a **lab environment** on a single host (15.5 GB RAM), not a production deployment. Windows fleet and security-stack benchmarks are run in separate phases to avoid resource contention; this is documented with each result.
 - Physical cameras and IoT hardware are replaced by **virtual RTSP streams of prerecorded footage** and **simulated MQTT devices**. The Frigate integration itself is real, not mocked.
-- Computer vision is intentionally out of scope — Frigate's built-in detector is used as-is. This is a platform engineering project.
+- Computer vision is intentionally out of scope, and Frigate's built-in detector is used as-is. This is a platform engineering project.
 
 ## Getting Started
 
