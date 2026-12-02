@@ -1,0 +1,186 @@
+# Site-in-a-Pipeline
+
+**Infrastructure-as-code platform that stands up, secures, monitors, and self-heals a data center site's physical security stack — so onboarding a new site is a pipeline run, not a project.**
+
+![Status](https://img.shields.io/badge/status-in%20development-orange)
+![IaC](https://img.shields.io/badge/IaC-Terraform%20%7C%20Packer%20%7C%20Ansible%20%7C%20DSC-blue)
+![CI/CD](https://img.shields.io/badge/CI%2FCD-GitHub%20Actions-black)
+![Observability](https://img.shields.io/badge/observability-Prometheus%20%7C%20Grafana-red)
+
+---
+
+## For Recruiters & Hiring Managers (2-minute summary)
+
+### The Problem
+
+Physical security for data centers — cameras, access control, IoT sensors, and the Windows servers that run them — is still managed the way it was when companies had one building:
+
+- **Sites are built by hand.** Every new campus means someone follows a runbook to provision servers, install software, and register hundreds of devices. It is slow, inconsistent, and doesn't scale when you are opening sites across continents.
+- **Changes are risky.** There is rarely a tested, versioned path to production for security infrastructure, so a bad change is discovered by an outage — and rolled back by hand.
+- **Windows fleets drift.** Security servers slowly fall out of their hardened configuration and fall behind on patches, and nobody notices until an audit or an incident.
+- **On-call doesn't scale.** When a camera goes offline or a service crashes, a human gets paged and fixes it manually — the same fix, over and over.
+- **Security events are noisy.** Devices emit duplicate, inconsistent events with no single, authenticated, auditable place to consume them.
+
+### The Solution
+
+A single, reproducible platform where **one pipeline run stands up an entire site's security stack**, and the platform keeps itself healthy afterwards:
+
+| Problem | What this platform does |
+|---|---|
+| Sites built by hand | **Terraform + Packer** provision a Windows Server fleet from a golden image; **Docker Compose** deploys the security stack from a single site config |
+| Risky changes | **GitHub Actions** pipeline tests, versions, deploys, smoke-tests, and **automatically rolls back** a failed release |
+| Windows drift & patching | **Ansible + PowerShell DSC** enforce a compliance baseline, **detect drift within seconds**, and a **Chocolatey patch pipeline** rolls updates out canary-first with automatic halt |
+| Manual on-call | **Prometheus alerts trigger automated remediation** — services and devices recover without a human |
+| Noisy security events | An **integration service** consumes **Frigate** (open-source NVR) events over **MQTT** and its **REST API**, then normalizes, de-duplicates, authenticates, audits, and exposes them |
+| Device onboarding | **Automated onboarding** registers cameras/IoT devices in seconds, including a **self-service portal for non-engineers** on the security team |
+
+### Results
+
+> Every number below is produced by the reproducible benchmark suite in [`benchmarks/`](benchmarks/) and traced to raw result files. Manual baselines were measured by performing the same task by hand on the same lab, before automation was built. **Results are filled in only after measurement — nothing here is estimated.**
+
+| Metric | Manual baseline | Automated | Target | Status |
+|---|---|---|---|---|
+| Infrastructure provisioning time (3 Windows VMs) | — | — | ≥ 90% reduction | ⏳ Pending |
+| Manual administrative steps per site deploy | — | — | ≥ 85% reduction | ⏳ Pending |
+| Security device onboarding time | — | — | ≥ 90% reduction | ⏳ Pending |
+| Mean time to recovery (MTTR) | — | — | ≥ 80% reduction | ⏳ Pending |
+| Manual incident interventions | — | — | ≥ 80% reduction | ⏳ Pending |
+| Configuration drift detection | — | — | ≤ 30 s | ⏳ Pending |
+| Security event processing latency (p95) | — | — | < 1 s | ⏳ Pending |
+| Failed deployment recovery (auto-rollback) | — | — | ≤ 2 min | ⏳ Pending |
+| Consecutive successful deployments | — | — | 10 / 10 | ⏳ Pending |
+| Unauthorized requests rejected (security test suite) | — | — | 100% | ⏳ Pending |
+| Windows configuration compliance (lab fleet) | — | — | 100% | ⏳ Pending |
+| Security event delivery success (10,000 events) | — | — | ≥ 99.9% | ⏳ Pending |
+
+**Test workload:** 3 Windows Server 2022 VMs · 100 simulated IoT devices · 10,000 synthetic security events · virtual cameras streaming prerecorded footage.
+
+### Skills Demonstrated
+
+`Infrastructure as Code` · `CI/CD for infrastructure` · `Automated rollback` · `Windows fleet automation` · `Patch management` · `Configuration compliance & drift detection` · `Self-healing / auto-remediation` · `Observability & alerting` · `Event-driven integration (MQTT, REST)` · `API security (AuthN/AuthZ, audit logging)` · `Python production code` · `Benchmarking & SRE metrics` · `Internal tooling for non-engineers`
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    dev["Engineer<br/>git push"] --> gha["GitHub Actions<br/>lint, test, build,<br/>deploy, smoke test,<br/>auto-rollback"]
+    gha -->|self-hosted runner| host
+
+    subgraph host["Site Lab Host (Windows 11 Pro)"]
+        direction LR
+
+        subgraph docker["Security Stack (Docker on WSL2)"]
+            direction TB
+            rtsp["MediaMTX<br/>virtual cameras<br/>(prerecorded footage)"] -->|RTSP| frigate["Frigate NVR"]
+            frigate -->|events| mqtt[("Mosquitto<br/>MQTT broker")]
+            iot["IoT Simulator<br/>100 devices<br/>heartbeat + LWT"] -->|telemetry| mqtt
+            mqtt --> svc["Integration Service<br/>(Python / FastAPI)<br/>normalize, dedup,<br/>onboard, health,<br/>AuthN/Z, audit, retries"]
+            svc -->|REST API| frigate
+            svc --> db[("Postgres<br/>device registry<br/>audit log")]
+            portal["Operator Portal<br/>self-service onboarding"] --> svc
+        end
+
+        subgraph obs["Observability & Remediation"]
+            direction TB
+            prom["Prometheus"] --> am["Alertmanager"]
+            am -->|webhook| rem["Remediation<br/>Engine"]
+            prom --> graf["Grafana<br/>dashboards"]
+        end
+
+        subgraph fleet["Windows Fleet (Hyper-V)"]
+            direction TB
+            vm1["Win Server 2022<br/>VM 1 (canary)"]
+            vm2["Win Server 2022<br/>VM 2"]
+            vm3["Win Server 2022<br/>VM 3"]
+        end
+
+        svc -. metrics .-> prom
+        frigate -. metrics .-> prom
+        fleet -. metrics .-> prom
+        rem -->|restart / reconfigure| docker
+        rem -->|re-apply baseline| fleet
+    end
+
+    tf["Terraform + Packer<br/>golden image + VMs"] --> fleet
+    ans["Ansible + PowerShell DSC<br/>compliance, drift,<br/>Chocolatey patch rings"] --> fleet
+    operator["Security Operator<br/>(non-engineer)"] --> portal
+```
+
+See [`docs/architecture.md`](docs/architecture.md) for component details, data flows, and the security model.
+
+### Key Engineering Decisions
+
+Each significant decision is recorded as an Architecture Decision Record (ADR) in [`docs/adr/`](docs/adr/), including the alternatives considered and the trade-offs accepted.
+
+| ADR | Decision |
+|---|---|
+| 001 | Local Hyper-V lab with Windows Server Core instead of public cloud *(cost, licensing, RAM constraints)* |
+| 002 | Frigate + MQTT as an open, API-driven stand-in for commercial VMS platforms (e.g., Genetec) |
+| 003 | MQTT Last Will & Testament for device availability instead of custom polling |
+| 004 | Packer golden image + Terraform for provisioning |
+| 005 | Ansible orchestrating PowerShell DSC for Windows compliance |
+| 006 | Canary-first patch rings with automatic halt |
+
+*(ADRs are added as each part of the project is built.)*
+
+---
+
+## Tech Stack
+
+| Layer | Tools |
+|---|---|
+| Provisioning | Terraform, Packer, Hyper-V, Windows Server 2022 Core |
+| Configuration & compliance | Ansible (WinRM), PowerShell DSC, Chocolatey |
+| Security platform | Frigate NVR, Mosquitto MQTT, MediaMTX (virtual RTSP cameras) |
+| Integration service | Python 3.12, FastAPI, Postgres, JWT + RBAC |
+| CI/CD | GitHub Actions, self-hosted runner, Docker Compose |
+| Observability | Prometheus, Alertmanager, Grafana |
+| Testing & benchmarks | pytest, load generator, failure-injection scripts |
+
+## Repository Layout
+
+```text
+.
+├── docs/
+│   ├── architecture.md      # Component details, data flows, security model
+│   └── adr/                 # Architecture Decision Records
+├── infra/
+│   ├── packer/              # Windows Server golden image
+│   ├── terraform/           # VM provisioning
+│   └── ansible/             # Compliance baseline, DSC, patch pipeline
+├── stack/                   # Docker Compose: Frigate, MQTT, monitoring
+├── services/
+│   ├── integration/         # Event + device integration service
+│   ├── portal/              # Operator self-service portal
+│   ├── remediation/         # Alert-driven auto-remediation
+│   └── iot-simulator/       # 100 simulated IoT devices
+├── benchmarks/              # Reproducible benchmark scripts + raw results
+└── .github/workflows/       # CI/CD pipelines
+```
+
+## Project Roadmap
+
+- [ ] **Part 0** — Foundations: repo, ADRs, prerequisites
+- [ ] **Part 1** — Manual baselines measured by hand
+- [ ] **Part 2** — Observability: Prometheus, Grafana, Alertmanager
+- [ ] **Part 3** — Security platform: Frigate, MQTT, virtual cameras
+- [ ] **Part 4** — Integration service: events, onboarding, AuthN/Z, audit
+- [ ] **Part 5** — IoT simulator and device availability
+- [ ] **Part 6** — Windows fleet: Packer, Terraform, Ansible, DSC, drift detection
+- [ ] **Part 7** — Windows patch pipeline (Chocolatey, canary rings)
+- [ ] **Part 8** — Self-healing and failure injection
+- [ ] **Part 9** — CI/CD with automated rollback
+- [ ] **Part 10** — Operator portal
+- [ ] **Part 11** — Benchmark suite and engineering report
+
+## Limitations & Honesty Notes
+
+- This is a **lab environment** on a single host (15.5 GB RAM), not a production deployment. Windows fleet and security-stack benchmarks are run in separate phases to avoid resource contention; this is documented with each result.
+- Physical cameras and IoT hardware are replaced by **virtual RTSP streams of prerecorded footage** and **simulated MQTT devices**. The Frigate integration itself is real, not mocked.
+- Computer vision is intentionally out of scope — Frigate's built-in detector is used as-is. This is a platform engineering project.
+
+## Getting Started
+
+*Setup instructions will be added as each part is completed.*

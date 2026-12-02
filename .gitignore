@@ -1,0 +1,36 @@
+# Secrets
+.env
+*.env
+!*.env.example
+secrets/
+*.pem
+*.key
+
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+
+# Packer
+packer_cache/
+output-*/
+
+# VM images and recordings
+*.vhdx
+*.iso
+stack/media/recordings/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.claude/settings.local.json
