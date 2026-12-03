@@ -27,7 +27,7 @@ A single, reproducible platform where **one pipeline run stands up an entire sit
 
 | Problem | What this platform does |
 |---|---|
-| Sites built by hand | **Terraform + Packer** provision a Windows Server fleet from a golden image; **Docker Compose** deploys the security stack from a single site config |
+| Sites built by hand | **Terraform + Packer** provision an entire site (network, Windows Server fleet from a golden image, security stack host) on **AWS**; **Docker Compose** deploys the security stack from a single site config |
 | Risky changes | **GitHub Actions** pipeline tests, versions, deploys, smoke-tests, and **automatically rolls back** a failed release |
 | Windows drift & patching | **Ansible + PowerShell DSC** enforce a compliance baseline, **detect drift within seconds**, and a **Chocolatey patch pipeline** rolls updates out canary-first with automatic halt |
 | Manual on-call | **Prometheus alerts trigger automated remediation**, so services and devices recover without a human |
@@ -53,7 +53,7 @@ A single, reproducible platform where **one pipeline run stands up an entire sit
 | Windows configuration compliance (lab fleet) | TBD | TBD | 100% | Pending |
 | Security event delivery success (10,000 events) | TBD | TBD | ≥ 99.9% | Pending |
 
-**Test workload:** 3 Windows Server 2022 VMs · 100 simulated IoT devices · 10,000 synthetic security events · virtual cameras streaming prerecorded footage.
+**Test workload:** 3 Windows Server 2022 Core VMs on AWS EC2 · 100 simulated IoT devices · 10,000 synthetic security events · virtual cameras streaming prerecorded footage.
 
 ### Skills Demonstrated
 
@@ -66,12 +66,12 @@ A single, reproducible platform where **one pipeline run stands up an entire sit
 ```mermaid
 flowchart LR
     dev["Engineer<br/>git push"] --> gha["GitHub Actions<br/>lint, test, build,<br/>deploy, smoke test,<br/>auto-rollback"]
-    gha -->|self-hosted runner| host
+    gha -->|"OIDC role<br/>(no stored keys)"| host
 
-    subgraph host["Site Lab Host (Windows 11 Pro)"]
+    subgraph host["AWS VPC: one site"]
         direction LR
 
-        subgraph docker["Security Stack (Docker on WSL2)"]
+        subgraph docker["Security Stack (Linux EC2, Docker Compose)"]
             direction TB
             rtsp["MediaMTX<br/>virtual cameras<br/>(prerecorded footage)"] -->|RTSP| frigate["Frigate NVR"]
             frigate -->|events| mqtt[("Mosquitto<br/>MQTT broker")]
@@ -89,11 +89,11 @@ flowchart LR
             prom --> graf["Grafana<br/>dashboards"]
         end
 
-        subgraph fleet["Windows Fleet (Hyper-V)"]
+        subgraph fleet["Windows Fleet (EC2)"]
             direction TB
-            vm1["Win Server 2022<br/>VM 1 (canary)"]
-            vm2["Win Server 2022<br/>VM 2"]
-            vm3["Win Server 2022<br/>VM 3"]
+            vm1["Win Server 2022 Core<br/>VM 1 (canary)"]
+            vm2["Win Server 2022 Core<br/>VM 2"]
+            vm3["Win Server 2022 Core<br/>VM 3"]
         end
 
         svc -. metrics .-> prom
@@ -103,7 +103,7 @@ flowchart LR
         rem -->|re-apply baseline| fleet
     end
 
-    tf["Terraform + Packer<br/>golden image + VMs"] --> fleet
+    tf["Terraform + Packer<br/>VPC, golden AMI,<br/>instances"] --> host
     ans["Ansible + PowerShell DSC<br/>compliance, drift,<br/>Chocolatey patch rings"] --> fleet
     operator["Security Operator<br/>(non-engineer)"] --> portal
 ```
@@ -116,10 +116,10 @@ Each significant decision is recorded as an Architecture Decision Record (ADR) i
 
 | ADR | Decision |
 |---|---|
-| 001 | Local Hyper-V lab with Windows Server Core instead of public cloud *(cost, licensing, RAM constraints)* |
+| [001](docs/adr/0001-aws-lab-environment.md) | AWS VPC as the lab site, torn down between sessions, instead of a local Hyper-V lab *(host RAM constraint)* |
 | 002 | Frigate + MQTT as an open, API-driven stand-in for commercial VMS platforms (e.g., Genetec) |
 | 003 | MQTT Last Will & Testament for device availability instead of custom polling |
-| 004 | Packer golden image + Terraform for provisioning |
+| 004 | Packer golden AMI + Terraform for provisioning |
 | 005 | Ansible orchestrating PowerShell DSC for Windows compliance |
 | 006 | Canary-first patch rings with automatic halt |
 
@@ -131,11 +131,11 @@ Each significant decision is recorded as an Architecture Decision Record (ADR) i
 
 | Layer | Tools |
 |---|---|
-| Provisioning | Terraform, Packer, Hyper-V, Windows Server 2022 Core |
+| Cloud & provisioning | AWS (VPC, EC2, IAM, OIDC), Terraform, Packer, Windows Server 2022 Core |
 | Configuration & compliance | Ansible (WinRM), PowerShell DSC, Chocolatey |
 | Security platform | Frigate NVR, Mosquitto MQTT, MediaMTX (virtual RTSP cameras) |
 | Integration service | Python 3.12, FastAPI, Postgres, JWT + RBAC |
-| CI/CD | GitHub Actions, self-hosted runner, Docker Compose |
+| CI/CD | GitHub Actions (OIDC to AWS), Docker Compose |
 | Observability | Prometheus, Alertmanager, Grafana |
 | Testing & benchmarks | pytest, load generator, failure-injection scripts |
 
@@ -178,7 +178,7 @@ This project was built with an AI pair-programming assistant. To be transparent 
 | 4 | Integration service: auth (JWT + RBAC), audit logging, retry/backoff | Paired | Not started |
 | 5 | IoT simulator and device availability (MQTT Last Will) | Generated | Not started |
 | 6 | Windows fleet: Terraform provisioning | Hand-written | Not started |
-| 6 | Windows fleet: Packer golden image | Paired (unattended-install file generated; build steps hand-written) | Not started |
+| 6 | Windows fleet: Packer golden AMI | Paired (scaffold generated; hardening build steps hand-written) | Not started |
 | 6 | Windows fleet: Ansible playbooks and PowerShell DSC baseline, drift detection | Hand-written | Not started |
 | 7 | Windows patch pipeline: Chocolatey, canary rings, automatic halt | Hand-written | Not started |
 | 8 | Self-healing: remediation engine | Hand-written (remediation logic) | Not started |
@@ -190,7 +190,8 @@ This project was built with an AI pair-programming assistant. To be transparent 
 
 ## Limitations & Honesty Notes
 
-- This is a **lab environment** on a single host (15.5 GB RAM), not a production deployment. Windows fleet and security-stack benchmarks are run in separate phases to avoid resource contention; this is documented with each result.
+- This is a **lab environment** in a single AWS VPC, not a production deployment. A VPC stands in for one data center site; real sites would run the same design on an on-premises hypervisor or bare metal (see [ADR-001](docs/adr/0001-aws-lab-environment.md)). The environment is created from code at the start of each session and destroyed at the end.
+- Instance sizes are small (burstable `t3` class) to keep costs low. Latency results are reported with the instance types used, so they can be reproduced.
 - Physical cameras and IoT hardware are replaced by **virtual RTSP streams of prerecorded footage** and **simulated MQTT devices**. The Frigate integration itself is real, not mocked.
 - Computer vision is intentionally out of scope, and Frigate's built-in detector is used as-is. This is a platform engineering project.
 

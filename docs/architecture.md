@@ -25,9 +25,11 @@ This document describes the components of Site-in-a-Pipeline, how data moves bet
 | **Grafana** | Dashboards | Visual evidence for operators and benchmarks |
 | **Remediation Engine** | Receives Alertmanager webhooks and runs a fix | Removes repeated manual on-call work |
 | **Windows Server 2022 Core VMs (×3)** | The Windows fleet under management | Server Core: smaller attack surface and footprint, matches production fleets |
-| **Packer / Terraform** | Golden image build and VM provisioning | Repeatable, fast provisioning |
+| **AWS VPC** | Private network representing one site | Isolates each site; everything inside talks privately |
+| **Linux EC2 instance** | Hosts the security stack and observability in Docker Compose | One host keeps the lab simple and cheap |
+| **Packer / Terraform** | Golden AMI build; VPC, security groups and instance provisioning | Repeatable, fast provisioning of an entire site |
 | **Ansible + PowerShell DSC** | Compliance baseline, drift detection, patch rings | Ansible orchestrates; DSC is the native Windows desired-state engine |
-| **GitHub Actions** | CI/CD with a self-hosted runner on the lab host | Pipeline-driven deploys with tests and rollback |
+| **GitHub Actions** | CI/CD; authenticates to AWS through OIDC | Pipeline-driven deploys with tests and rollback, with no stored cloud credentials |
 
 ## Data Flows
 
@@ -109,12 +111,16 @@ flowchart LR
 | **Authorization** | Role-based access control: `viewer`, `operator`, `admin` |
 | **MQTT security** | Per-client usernames/passwords and topic ACLs; anonymous access disabled |
 | **Audit logging** | Every state-changing API call is recorded with actor, action, target, timestamp and outcome |
-| **Network exposure** | Only the portal and read-only Grafana are reachable outside the host; Frigate, MQTT and Postgres stay internal |
+| **Network exposure** | Security groups allow inbound traffic only from the operator's IP address. Frigate, MQTT and Postgres are reachable only inside the VPC. RDP and WinRM are never open to the internet |
+| **Cloud credentials** | GitHub Actions assumes an AWS IAM role through OIDC, so no long-lived access keys exist. Human access uses IAM Identity Center with MFA |
+| **Cost guardrail** | AWS budget alarm; the whole site is destroyed with `terraform destroy` after each session |
 | **Secrets** | Kept out of Git; injected through environment and GitHub Actions secrets |
 | **Verification** | An automated security test suite checks that every unauthorized request is rejected |
 
 ## Lab Environment & Constraints
 
-- **Host:** single Windows 11 Pro laptop, Intel i7-1355U (10 cores), 15.5 GB RAM, Hyper-V + WSL2.
-- **Memory budget:** 3 × Server Core VMs (~2 GB each, dynamic) plus the WSL2/Docker stack capped at ~4 GB.
-- **Benchmark isolation:** fleet benchmarks and security-stack benchmarks run in separate phases to avoid resource contention.
+- **Cloud:** AWS, single region, single VPC representing one site. See [ADR-001](adr/0001-aws-lab-environment.md).
+- **Windows fleet:** 3 × Windows Server 2022 Core on `t3.medium` (2 vCPU, 4 GB).
+- **Security stack host:** 1 × Linux `t3.large` (2 vCPU, 8 GB) running Docker Compose.
+- **Lifecycle:** the site is created with `terraform apply` at the start of a session and removed with `terraform destroy` at the end, so cost accrues only while working.
+- **Workstation:** a Windows 11 laptop runs only the editor, Terraform/Packer CLIs and a browser.
