@@ -45,3 +45,8 @@ Run the lab in **AWS**. One **VPC represents one site**:
 - Costs money: about $0.26/hour while running, plus small storage costs. Mitigated by a budget alarm and destroying the site after each session.
 - Less like on-premises reality. Mitigated by keeping the design hypervisor-agnostic: the golden image, configuration management and patch pipeline are the same on VMware, Hyper-V or bare metal. Only the Terraform provider changes.
 - Burstable `t3` instances can be throttled under sustained CPU load. Benchmark reports record the instance types used.
+
+## Known Deviations from Best Practice
+
+- **Workloads run in the AWS Organizations management account.** AWS recommends keeping the management account free of workloads and running them in member accounts. For a single-person lab, a second account adds login and billing complexity without a security benefit. In production, each environment (or site) would get its own member account, with guardrails applied through service control policies.
+- **Region:** all resources live in `us-east-2` (Ohio), the same region as IAM Identity Center.
