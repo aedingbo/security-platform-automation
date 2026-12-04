@@ -158,8 +158,21 @@ The Practice Run is guided and untimed; it is used to write the runbook and is n
 | Run | Date | Wall-clock (min) | Touch time (min) | Steps | Errors | Notes |
 |---|---|---|---|---|---|---|
 | Practice | 2026-12-02 | n/a | n/a | n/a | 2 | Guided; used to write the runbook. Errors: "My IP" picked IPv6; Spooler commands failed (service not installed) |
-| 1 | | | | | | |
-| 2 | | | | | | |
-| 3 | | | | | | |
+| 1 | 2026-12-03 | 23.08 | 18.54 | 46 | 0 | Laps: work 8:37.9, wait 3:51.8 (boot), work 8:09.3, wait 0:40.4 (restart), work 1:45.2. Extra step: Set-TimeZone re-run after copying backticks caused a `>>` continuation prompt |
+| 2 | 2026-12-03 | 14.66 | 11.03 | 45 | 0 | Laps: work 3:43.0, wait 2:43.4 (boot), work 4:49.9, wait 0:54.3 (restart), work 2:28.7 |
+| 3 | 2026-12-04 | 12.19 | 8.31 | 45 | 0 | Laps: work 2:37.3, wait 3:18.9 (boot), work 3:27.0, wait 0:33.9 (restart), work 2:14.4 |
+
+### Result (median of Runs 1 to 3)
+
+| Measure | Run 1 | Run 2 | Run 3 | **Median** |
+|---|---|---|---|---|
+| Wall-clock time (min) | 23.08 | 14.66 | 12.19 | **14.66** |
+| Hands-on time (min) | 18.54 | 11.03 | 8.31 | **11.03** |
+| Operator steps | 46 | 45 | 45 | **45** |
+| Errors | 0 | 0 | 0 | **0** |
+
+**Learning effect:** times fell from Run 1 to Run 3 as the operator learned the procedure (wall-clock down 47%). The median is reported rather than the slowest run, so the baseline is not inflated by first-run unfamiliarity. Run 3 alone would be the most conservative baseline (12.19 min wall-clock, 8.31 min hands-on); comparisons in the benchmark report state both.
+
+**Operator:** beginner (first time using AWS EC2 and Windows Server Core), following the written runbook.
 
 **Cost note:** each run leaves one `t3.medium` Windows instance running. Terminate it in the EC2 console right after each run (about $0.06 per hour).
