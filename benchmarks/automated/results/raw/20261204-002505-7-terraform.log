@@ -1,0 +1,634 @@
+data.http.operator_ip: Reading...
+data.http.operator_ip: Read complete after 1s [id=https://checkip.amazonaws.com]
+data.aws_vpc.default: Reading...
+data.aws_vpc.default: Read complete after 1s [id=vpc-06ebe9c3bed4fcbf8]
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  + create
+
+Terraform will perform the following actions:
+
+  # aws_iam_instance_profile.ssm will be created
+  + resource "aws_iam_instance_profile" "ssm" {
+      + arn         = (known after apply)
+      + create_date = (known after apply)
+      + id          = (known after apply)
+      + name        = (known after apply)
+      + name_prefix = "bl01-ssm-"
+      + path        = "/"
+      + role        = (known after apply)
+      + tags_all    = {
+          + "Baseline"  = "BL-01"
+          + "ManagedBy" = "terraform"
+          + "Project"   = "security-platform-automation"
+        }
+      + unique_id   = (known after apply)
+    }
+
+  # aws_iam_role.ssm will be created
+  + resource "aws_iam_role" "ssm" {
+      + arn                   = (known after apply)
+      + assume_role_policy    = jsonencode(
+            {
+              + Statement = [
+                  + {
+                      + Action    = "sts:AssumeRole"
+                      + Effect    = "Allow"
+                      + Principal = {
+                          + Service = "ec2.amazonaws.com"
+                        }
+                    },
+                ]
+              + Version   = "2012-10-17"
+            }
+        )
+      + create_date           = (known after apply)
+      + force_detach_policies = false
+      + id                    = (known after apply)
+      + managed_policy_arns   = (known after apply)
+      + max_session_duration  = 3600
+      + name                  = (known after apply)
+      + name_prefix           = "bl01-ssm-"
+      + path                  = "/"
+      + tags_all              = {
+          + "Baseline"  = "BL-01"
+          + "ManagedBy" = "terraform"
+          + "Project"   = "security-platform-automation"
+        }
+      + unique_id             = (known after apply)
+
+      + inline_policy (known after apply)
+    }
+
+  # aws_iam_role_policy_attachment.ssm_core will be created
+  + resource "aws_iam_role_policy_attachment" "ssm_core" {
+      + id         = (known after apply)
+      + policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+      + role       = (known after apply)
+    }
+
+  # aws_instance.windows will be created
+  + resource "aws_instance" "windows" {
+      + ami                                  = "ami-0447aaca3dcfa1102"
+      + arn                                  = (known after apply)
+      + associate_public_ip_address          = (known after apply)
+      + availability_zone                    = (known after apply)
+      + disable_api_stop                     = (known after apply)
+      + disable_api_termination              = (known after apply)
+      + ebs_optimized                        = (known after apply)
+      + enable_primary_ipv6                  = (known after apply)
+      + force_destroy                        = false
+      + get_password_data                    = false
+      + host_id                              = (known after apply)
+      + host_resource_group_arn              = (known after apply)
+      + iam_instance_profile                 = (known after apply)
+      + id                                   = (known after apply)
+      + instance_initiated_shutdown_behavior = "terminate"
+      + instance_lifecycle                   = (known after apply)
+      + instance_state                       = (known after apply)
+      + instance_type                        = "t3.medium"
+      + ipv6_address_count                   = (known after apply)
+      + ipv6_addresses                       = (known after apply)
+      + key_name                             = "lab-windows-key"
+      + monitoring                           = (known after apply)
+      + outpost_arn                          = (known after apply)
+      + password_data                        = (known after apply)
+      + placement_group                      = (known after apply)
+      + placement_group_id                   = (known after apply)
+      + placement_partition_number           = (known after apply)
+      + primary_network_interface_id         = (known after apply)
+      + private_dns                          = (known after apply)
+      + private_ip                           = (known after apply)
+      + public_dns                           = (known after apply)
+      + public_ip                            = (known after apply)
+      + region                               = "us-east-2"
+      + secondary_private_ips                = (known after apply)
+      + security_groups                      = (known after apply)
+      + source_dest_check                    = true
+      + spot_instance_request_id             = (known after apply)
+      + subnet_id                            = (known after apply)
+      + tags                                 = {
+          + "Name" = "SITE01-WIN01"
+        }
+      + tags_all                             = {
+          + "Baseline"  = "BL-01"
+          + "ManagedBy" = "terraform"
+          + "Name"      = "SITE01-WIN01"
+          + "Project"   = "security-platform-automation"
+        }
+      + tenancy                              = (known after apply)
+      + user_data                            = <<-EOT
+            <powershell>
+            # Cost guardrail: shut down (and therefore terminate) after 4 hours.
+            $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddHours(4)
+            $action  = New-ScheduledTaskAction -Execute "shutdown.exe" -Argument "/s /f /t 0"
+            Register-ScheduledTask -TaskName "LabSelfDestruct" -Trigger $trigger -Action $action -User "SYSTEM" -RunLevel Highest -Force | Out-Null
+            
+            # Apply the 10-control security baseline (renames the computer and restarts at the end).
+            & {
+            # Applies the BL-01 Windows security baseline (10 CIS-based controls).
+            # Idempotent: checks state before changing it, so it is safe to run more than once.
+            # Used as EC2 user data in the automated BL-01 build. Part 6 replaces it with PowerShell DSC.
+            
+            param(
+                [string]$ComputerName = "SITE01-WIN01"
+            )
+            
+            $ErrorActionPreference = "Stop"
+            Start-Transcript -Path "C:\ProgramData\baseline-apply.log" -Append
+            
+            # 2. Time zone UTC
+            if ((Get-TimeZone).Id -ne "UTC") { Set-TimeZone -Id "UTC" }
+            
+            # 3. Firewall on for all profiles
+            Set-NetFirewallProfile -Profile Domain, Public, Private -Enabled True
+            
+            # 4. SMBv1 disabled
+            if ((Get-SmbServerConfiguration).EnableSMB1Protocol) {
+                Set-SmbServerConfiguration -EnableSMB1Protocol $false -Force
+            }
+            
+            # 5. Minimum password length 14, 6. Lockout after 5 failed attempts
+            net accounts /minpwlen:14 | Out-Null
+            net accounts /lockoutthreshold:5 | Out-Null
+            
+            # 7. Guest account disabled
+            $guest = Get-LocalUser -Name Guest -ErrorAction SilentlyContinue
+            if ($guest -and $guest.Enabled) { Disable-LocalUser -Name Guest }
+            
+            # 8. Audit logon success and failure
+            auditpol /set /subcategory:"Logon" /success:enable /failure:enable | Out-Null
+            
+            # 9. Print Spooler: only act if the service exists (not installed on the Server Core AMI)
+            $spooler = Get-Service -Name Spooler -ErrorAction SilentlyContinue
+            if ($spooler) {
+                if ($spooler.Status -ne "Stopped") { Stop-Service -Name Spooler -Force }
+                Set-Service -Name Spooler -StartupType Disabled
+            }
+            
+            # 10. Defender real-time protection on
+            Set-MpPreference -DisableRealtimeMonitoring $false
+            
+            # 1. Computer name (last, because it needs a restart)
+            if ($env:COMPUTERNAME -ne $ComputerName) {
+                Rename-Computer -NewName $ComputerName -Force
+                Stop-Transcript
+                Restart-Computer -Force
+            }
+            else {
+                Stop-Transcript
+            }
+            
+            } -ComputerName "SITE01-WIN01"
+            </powershell>
+        EOT
+      + user_data_base64                     = (known after apply)
+      + user_data_replace_on_change          = false
+      + vpc_security_group_ids               = (known after apply)
+
+      + capacity_reservation_specification (known after apply)
+
+      + cpu_options (known after apply)
+
+      + credit_specification {
+          + cpu_credits = "unlimited"
+        }
+
+      + ebs_block_device (known after apply)
+
+      + enclave_options (known after apply)
+
+      + ephemeral_block_device (known after apply)
+
+      + instance_market_options (known after apply)
+
+      + maintenance_options (known after apply)
+
+      + metadata_options {
+          + http_endpoint               = "enabled"
+          + http_protocol_ipv6          = "disabled"
+          + http_put_response_hop_limit = (known after apply)
+          + http_tokens                 = "required"
+          + instance_metadata_tags      = (known after apply)
+        }
+
+      + network_interface (known after apply)
+
+      + primary_network_interface (known after apply)
+
+      + private_dns_name_options (known after apply)
+
+      + root_block_device {
+          + delete_on_termination = true
+          + device_name           = (known after apply)
+          + encrypted             = true
+          + iops                  = (known after apply)
+          + kms_key_id            = (known after apply)
+          + tags_all              = (known after apply)
+          + throughput            = (known after apply)
+          + volume_id             = (known after apply)
+          + volume_size           = 30
+          + volume_type           = "gp3"
+        }
+
+      + secondary_network_interface (known after apply)
+    }
+
+  # aws_security_group.rdp will be created
+  + resource "aws_security_group" "rdp" {
+      + arn                    = (known after apply)
+      + description            = "BL-01: RDP from the operator IPv4 address only"
+      + egress                 = [
+          + {
+              + cidr_blocks      = [
+                  + "0.0.0.0/0",
+                ]
+              + description      = "All outbound (Windows activation, updates, Systems Manager)"
+              + from_port        = 0
+              + ipv6_cidr_blocks = []
+              + prefix_list_ids  = []
+              + protocol         = "-1"
+              + security_groups  = []
+              + self             = false
+              + to_port          = 0
+            },
+        ]
+      + id                     = (known after apply)
+      + ingress                = [
+          + {
+              + cidr_blocks      = [
+                  + "172.125.25.36/32",
+                ]
+              + description      = "RDP from operator IPv4"
+              + from_port        = 3389
+              + ipv6_cidr_blocks = []
+              + prefix_list_ids  = []
+              + protocol         = "tcp"
+              + security_groups  = []
+              + self             = false
+              + to_port          = 3389
+            },
+        ]
+      + name                   = (known after apply)
+      + name_prefix            = "bl01-rdp-"
+      + owner_id               = (known after apply)
+      + region                 = "us-east-2"
+      + revoke_rules_on_delete = false
+      + tags_all               = {
+          + "Baseline"  = "BL-01"
+          + "ManagedBy" = "terraform"
+          + "Project"   = "security-platform-automation"
+        }
+      + vpc_id                 = "vpc-06ebe9c3bed4fcbf8"
+    }
+
+Plan: 5 to add, 0 to change, 0 to destroy.
+
+Changes to Outputs:
+  + instance_id      = (known after apply)
+  + public_ip        = (known after apply)
+  + rdp_allowed_from = "172.125.25.36/32"
+aws_iam_role.ssm: Creating...
+aws_security_group.rdp: Creating...
+aws_iam_role.ssm: Creation complete after 1s [id=bl01-ssm-8e489002b0cd79896904947915]
+aws_iam_instance_profile.ssm: Creating...
+aws_iam_role_policy_attachment.ssm_core: Creating...
+aws_iam_role_policy_attachment.ssm_core: Creation complete after 0s [id=bl01-ssm-8e489002b0cd79896904947915/arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore]
+aws_security_group.rdp: Creation complete after 3s [id=sg-00d7bcd68892c2648]
+aws_iam_instance_profile.ssm: Creation complete after 5s [id=bl01-ssm-7133ccc620dfd76c57ec011d0a]
+aws_instance.windows: Creating...
+aws_instance.windows: Still creating... [00m10s elapsed]
+aws_instance.windows: Creation complete after 15s [id=i-0440ed670342e0d17]
+
+Apply complete! Resources: 5 added, 0 changed, 0 destroyed.
+
+Outputs:
+
+instance_id = "i-0440ed670342e0d17"
+public_ip = "3.147.103.240"
+rdp_allowed_from = "172.125.25.36/32"
+data.http.operator_ip: Reading...
+data.http.operator_ip: Read complete after 1s [id=https://checkip.amazonaws.com]
+data.aws_vpc.default: Reading...
+aws_iam_role.ssm: Refreshing state... [id=bl01-ssm-8e489002b0cd79896904947915]
+aws_iam_role_policy_attachment.ssm_core: Refreshing state... [id=bl01-ssm-8e489002b0cd79896904947915/arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore]
+aws_iam_instance_profile.ssm: Refreshing state... [id=bl01-ssm-7133ccc620dfd76c57ec011d0a]
+data.aws_vpc.default: Read complete after 1s [id=vpc-06ebe9c3bed4fcbf8]
+aws_security_group.rdp: Refreshing state... [id=sg-00d7bcd68892c2648]
+aws_instance.windows: Refreshing state... [id=i-0440ed670342e0d17]
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  - destroy
+
+Terraform will perform the following actions:
+
+  # aws_iam_instance_profile.ssm will be destroyed
+  - resource "aws_iam_instance_profile" "ssm" {
+      - arn         = "arn:aws:iam::365330378868:instance-profile/bl01-ssm-7133ccc620dfd76c57ec011d0a" -> null
+      - create_date = "2026-12-04T06:45:44Z" -> null
+      - id          = "bl01-ssm-7133ccc620dfd76c57ec011d0a" -> null
+      - name        = "bl01-ssm-7133ccc620dfd76c57ec011d0a" -> null
+      - name_prefix = "bl01-ssm-" -> null
+      - path        = "/" -> null
+      - role        = "bl01-ssm-8e489002b0cd79896904947915" -> null
+      - tags        = {} -> null
+      - tags_all    = {
+          - "Baseline"  = "BL-01"
+          - "ManagedBy" = "terraform"
+          - "Project"   = "security-platform-automation"
+        } -> null
+      - unique_id   = "AIPAVKD3DGB2EL6OFXV6A" -> null
+    }
+
+  # aws_iam_role.ssm will be destroyed
+  - resource "aws_iam_role" "ssm" {
+      - arn                   = "arn:aws:iam::365330378868:role/bl01-ssm-8e489002b0cd79896904947915" -> null
+      - assume_role_policy    = jsonencode(
+            {
+              - Statement = [
+                  - {
+                      - Action    = "sts:AssumeRole"
+                      - Effect    = "Allow"
+                      - Principal = {
+                          - Service = "ec2.amazonaws.com"
+                        }
+                    },
+                ]
+              - Version   = "2012-10-17"
+            }
+        ) -> null
+      - create_date           = "2026-12-04T06:45:44Z" -> null
+      - force_detach_policies = false -> null
+      - id                    = "bl01-ssm-8e489002b0cd79896904947915" -> null
+      - managed_policy_arns   = [
+          - "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore",
+        ] -> null
+      - max_session_duration  = 3600 -> null
+      - name                  = "bl01-ssm-8e489002b0cd79896904947915" -> null
+      - name_prefix           = "bl01-ssm-" -> null
+      - path                  = "/" -> null
+      - tags                  = {} -> null
+      - tags_all              = {
+          - "Baseline"  = "BL-01"
+          - "ManagedBy" = "terraform"
+          - "Project"   = "security-platform-automation"
+        } -> null
+      - unique_id             = "AROAVKD3DGB2ODUYHCB7Y" -> null
+        # (2 unchanged attributes hidden)
+    }
+
+  # aws_iam_role_policy_attachment.ssm_core will be destroyed
+  - resource "aws_iam_role_policy_attachment" "ssm_core" {
+      - id         = "bl01-ssm-8e489002b0cd79896904947915/arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore" -> null
+      - policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore" -> null
+      - role       = "bl01-ssm-8e489002b0cd79896904947915" -> null
+    }
+
+  # aws_instance.windows will be destroyed
+  - resource "aws_instance" "windows" {
+      - ami                                  = "ami-0447aaca3dcfa1102" -> null
+      - arn                                  = "arn:aws:ec2:us-east-2:365330378868:instance/i-0440ed670342e0d17" -> null
+      - associate_public_ip_address          = true -> null
+      - availability_zone                    = "us-east-2a" -> null
+      - disable_api_stop                     = false -> null
+      - disable_api_termination              = false -> null
+      - ebs_optimized                        = false -> null
+      - force_destroy                        = false -> null
+      - get_password_data                    = false -> null
+      - hibernation                          = false -> null
+      - iam_instance_profile                 = "bl01-ssm-7133ccc620dfd76c57ec011d0a" -> null
+      - id                                   = "i-0440ed670342e0d17" -> null
+      - instance_initiated_shutdown_behavior = "terminate" -> null
+      - instance_state                       = "running" -> null
+      - instance_type                        = "t3.medium" -> null
+      - ipv6_address_count                   = 0 -> null
+      - ipv6_addresses                       = [] -> null
+      - key_name                             = "lab-windows-key" -> null
+      - monitoring                           = false -> null
+      - placement_partition_number           = 0 -> null
+      - primary_network_interface_id         = "eni-0a1ea99238ab270d4" -> null
+      - private_dns                          = "ip-172-31-1-116.us-east-2.compute.internal" -> null
+      - private_ip                           = "172.31.1.116" -> null
+      - public_dns                           = "ec2-3-147-103-240.us-east-2.compute.amazonaws.com" -> null
+      - public_ip                            = "3.147.103.240" -> null
+      - region                               = "us-east-2" -> null
+      - secondary_private_ips                = [] -> null
+      - security_groups                      = [
+          - "bl01-rdp-3dcade62d665e82d03f7834318",
+        ] -> null
+      - source_dest_check                    = true -> null
+      - subnet_id                            = "subnet-05a4a3279b72b382e" -> null
+      - tags                                 = {
+          - "Name" = "SITE01-WIN01"
+        } -> null
+      - tags_all                             = {
+          - "Baseline"  = "BL-01"
+          - "ManagedBy" = "terraform"
+          - "Name"      = "SITE01-WIN01"
+          - "Project"   = "security-platform-automation"
+        } -> null
+      - tenancy                              = "default" -> null
+      - user_data                            = <<-EOT
+            <powershell>
+            # Cost guardrail: shut down (and therefore terminate) after 4 hours.
+            $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddHours(4)
+            $action  = New-ScheduledTaskAction -Execute "shutdown.exe" -Argument "/s /f /t 0"
+            Register-ScheduledTask -TaskName "LabSelfDestruct" -Trigger $trigger -Action $action -User "SYSTEM" -RunLevel Highest -Force | Out-Null
+            
+            # Apply the 10-control security baseline (renames the computer and restarts at the end).
+            & {
+            # Applies the BL-01 Windows security baseline (10 CIS-based controls).
+            # Idempotent: checks state before changing it, so it is safe to run more than once.
+            # Used as EC2 user data in the automated BL-01 build. Part 6 replaces it with PowerShell DSC.
+            
+            param(
+                [string]$ComputerName = "SITE01-WIN01"
+            )
+            
+            $ErrorActionPreference = "Stop"
+            Start-Transcript -Path "C:\ProgramData\baseline-apply.log" -Append
+            
+            # 2. Time zone UTC
+            if ((Get-TimeZone).Id -ne "UTC") { Set-TimeZone -Id "UTC" }
+            
+            # 3. Firewall on for all profiles
+            Set-NetFirewallProfile -Profile Domain, Public, Private -Enabled True
+            
+            # 4. SMBv1 disabled
+            if ((Get-SmbServerConfiguration).EnableSMB1Protocol) {
+                Set-SmbServerConfiguration -EnableSMB1Protocol $false -Force
+            }
+            
+            # 5. Minimum password length 14, 6. Lockout after 5 failed attempts
+            net accounts /minpwlen:14 | Out-Null
+            net accounts /lockoutthreshold:5 | Out-Null
+            
+            # 7. Guest account disabled
+            $guest = Get-LocalUser -Name Guest -ErrorAction SilentlyContinue
+            if ($guest -and $guest.Enabled) { Disable-LocalUser -Name Guest }
+            
+            # 8. Audit logon success and failure
+            auditpol /set /subcategory:"Logon" /success:enable /failure:enable | Out-Null
+            
+            # 9. Print Spooler: only act if the service exists (not installed on the Server Core AMI)
+            $spooler = Get-Service -Name Spooler -ErrorAction SilentlyContinue
+            if ($spooler) {
+                if ($spooler.Status -ne "Stopped") { Stop-Service -Name Spooler -Force }
+                Set-Service -Name Spooler -StartupType Disabled
+            }
+            
+            # 10. Defender real-time protection on
+            Set-MpPreference -DisableRealtimeMonitoring $false
+            
+            # 1. Computer name (last, because it needs a restart)
+            if ($env:COMPUTERNAME -ne $ComputerName) {
+                Rename-Computer -NewName $ComputerName -Force
+                Stop-Transcript
+                Restart-Computer -Force
+            }
+            else {
+                Stop-Transcript
+            }
+            
+            } -ComputerName "SITE01-WIN01"
+            </powershell>
+        EOT -> null
+      - user_data_replace_on_change          = false -> null
+      - vpc_security_group_ids               = [
+          - "sg-00d7bcd68892c2648",
+        ] -> null
+        # (7 unchanged attributes hidden)
+
+      - capacity_reservation_specification {
+          - capacity_reservation_preference = "open" -> null
+        }
+
+      - cpu_options {
+          - core_count            = 1 -> null
+          - threads_per_core      = 2 -> null
+            # (2 unchanged attributes hidden)
+        }
+
+      - credit_specification {
+          - cpu_credits = "unlimited" -> null
+        }
+
+      - enclave_options {
+          - enabled = false -> null
+        }
+
+      - maintenance_options {
+          - auto_recovery = "default" -> null
+        }
+
+      - metadata_options {
+          - http_endpoint               = "enabled" -> null
+          - http_protocol_ipv6          = "disabled" -> null
+          - http_put_response_hop_limit = 1 -> null
+          - http_tokens                 = "required" -> null
+          - instance_metadata_tags      = "disabled" -> null
+        }
+
+      - primary_network_interface {
+          - delete_on_termination = true -> null
+          - network_interface_id  = "eni-0a1ea99238ab270d4" -> null
+        }
+
+      - private_dns_name_options {
+          - enable_resource_name_dns_a_record    = false -> null
+          - enable_resource_name_dns_aaaa_record = false -> null
+          - hostname_type                        = "ip-name" -> null
+        }
+
+      - root_block_device {
+          - delete_on_termination = true -> null
+          - device_name           = "/dev/sda1" -> null
+          - encrypted             = true -> null
+          - iops                  = 3000 -> null
+          - kms_key_id            = "arn:aws:kms:us-east-2:365330378868:key/a72d127c-7720-4f39-baf7-5d725f0df2dd" -> null
+          - tags                  = {} -> null
+          - tags_all              = {
+              - "Baseline"  = "BL-01"
+              - "ManagedBy" = "terraform"
+              - "Project"   = "security-platform-automation"
+            } -> null
+          - throughput            = 125 -> null
+          - volume_id             = "vol-091c21171e00a458c" -> null
+          - volume_size           = 30 -> null
+          - volume_type           = "gp3" -> null
+        }
+    }
+
+  # aws_security_group.rdp will be destroyed
+  - resource "aws_security_group" "rdp" {
+      - arn                    = "arn:aws:ec2:us-east-2:365330378868:security-group/sg-00d7bcd68892c2648" -> null
+      - description            = "BL-01: RDP from the operator IPv4 address only" -> null
+      - egress                 = [
+          - {
+              - cidr_blocks      = [
+                  - "0.0.0.0/0",
+                ]
+              - description      = "All outbound (Windows activation, updates, Systems Manager)"
+              - from_port        = 0
+              - ipv6_cidr_blocks = []
+              - prefix_list_ids  = []
+              - protocol         = "-1"
+              - security_groups  = []
+              - self             = false
+              - to_port          = 0
+            },
+        ] -> null
+      - id                     = "sg-00d7bcd68892c2648" -> null
+      - ingress                = [
+          - {
+              - cidr_blocks      = [
+                  - "172.125.25.36/32",
+                ]
+              - description      = "RDP from operator IPv4"
+              - from_port        = 3389
+              - ipv6_cidr_blocks = []
+              - prefix_list_ids  = []
+              - protocol         = "tcp"
+              - security_groups  = []
+              - self             = false
+              - to_port          = 3389
+            },
+        ] -> null
+      - name                   = "bl01-rdp-3dcade62d665e82d03f7834318" -> null
+      - name_prefix            = "bl01-rdp-" -> null
+      - owner_id               = "365330378868" -> null
+      - region                 = "us-east-2" -> null
+      - revoke_rules_on_delete = false -> null
+      - tags                   = {} -> null
+      - tags_all               = {
+          - "Baseline"  = "BL-01"
+          - "ManagedBy" = "terraform"
+          - "Project"   = "security-platform-automation"
+        } -> null
+      - vpc_id                 = "vpc-06ebe9c3bed4fcbf8" -> null
+    }
+
+Plan: 0 to add, 0 to change, 5 to destroy.
+
+Changes to Outputs:
+  - instance_id      = "i-0440ed670342e0d17" -> null
+  - public_ip        = "3.147.103.240" -> null
+  - rdp_allowed_from = "172.125.25.36/32" -> null
+aws_iam_role_policy_attachment.ssm_core: Destroying... [id=bl01-ssm-8e489002b0cd79896904947915/arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore]
+aws_instance.windows: Destroying... [id=i-0440ed670342e0d17]
+aws_iam_role_policy_attachment.ssm_core: Destruction complete after 0s
+aws_instance.windows: Still destroying... [id=i-0440ed670342e0d17, 00m10s elapsed]
+aws_instance.windows: Still destroying... [id=i-0440ed670342e0d17, 00m20s elapsed]
+aws_instance.windows: Still destroying... [id=i-0440ed670342e0d17, 00m30s elapsed]
+aws_instance.windows: Still destroying... [id=i-0440ed670342e0d17, 00m40s elapsed]
+aws_instance.windows: Destruction complete after 40s
+aws_iam_instance_profile.ssm: Destroying... [id=bl01-ssm-7133ccc620dfd76c57ec011d0a]
+aws_security_group.rdp: Destroying... [id=sg-00d7bcd68892c2648]
+aws_iam_instance_profile.ssm: Destruction complete after 0s
+aws_iam_role.ssm: Destroying... [id=bl01-ssm-8e489002b0cd79896904947915]
+aws_iam_role.ssm: Destruction complete after 1s
+aws_security_group.rdp: Destruction complete after 1s
+
+Destroy complete! Resources: 5 destroyed.

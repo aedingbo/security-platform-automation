@@ -1,0 +1,68 @@
+{
+  "computer": "SITE01-WIN01",
+  "checked_utc": "2026-12-04T06:51:08.8335612Z",
+  "passed": 10,
+  "total": 10,
+  "controls": [
+    {
+      "id": 1,
+      "name": "Computer name",
+      "pass": true,
+      "actual": "SITE01-WIN01"
+    },
+    {
+      "id": 2,
+      "name": "Time zone UTC",
+      "pass": true,
+      "actual": "UTC"
+    },
+    {
+      "id": 3,
+      "name": "Firewall all profiles",
+      "pass": true,
+      "actual": "Domain=True,Private=True,Public=True"
+    },
+    {
+      "id": 4,
+      "name": "SMBv1 disabled",
+      "pass": true,
+      "actual": "False"
+    },
+    {
+      "id": 5,
+      "name": "Min password length 14",
+      "pass": true,
+      "actual": "14"
+    },
+    {
+      "id": 6,
+      "name": "Lockout threshold 5",
+      "pass": true,
+      "actual": "5"
+    },
+    {
+      "id": 7,
+      "name": "Guest disabled",
+      "pass": true,
+      "actual": "False"
+    },
+    {
+      "id": 8,
+      "name": "Audit logon success and failure",
+      "pass": true,
+      "actual": "Logon Success and Failure"
+    },
+    {
+      "id": 9,
+      "name": "Print Spooler not running",
+      "pass": true,
+      "actual": "not installed"
+    },
+    {
+      "id": 10,
+      "name": "Defender real-time on",
+      "pass": true,
+      "actual": "True"
+    }
+  ]
+}

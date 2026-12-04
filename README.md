@@ -40,7 +40,8 @@ A single, reproducible platform where **one pipeline run stands up an entire sit
 
 | Metric | Manual baseline | Automated | Target | Status |
 |---|---|---|---|---|
-| Infrastructure provisioning time (3 Windows VMs) | TBD | TBD | ≥ 90% reduction | Pending |
+| Windows Server provisioning + hardening time (per server) | 14.66 min (median of 3) | 2.38 min (median of 10) | n/a | **83.8% reduction** |
+| Operator steps to build and harden one server | 45 | 1 | n/a | **97.8% reduction** |
 | Manual administrative steps per site deploy | TBD | TBD | ≥ 85% reduction | Pending |
 | Security device onboarding time | TBD | TBD | ≥ 90% reduction | Pending |
 | Mean time to recovery (MTTR) | TBD | TBD | ≥ 80% reduction | Pending |
@@ -48,9 +49,9 @@ A single, reproducible platform where **one pipeline run stands up an entire sit
 | Configuration drift detection | TBD | TBD | ≤ 30 s | Pending |
 | Security event processing latency (p95) | TBD | TBD | < 1 s | Pending |
 | Failed deployment recovery (auto-rollback) | TBD | TBD | ≤ 2 min | Pending |
-| Consecutive successful deployments | TBD | TBD | 10 / 10 | Pending |
+| Consecutive successful deployments | n/a | 10 / 10 | 10 / 10 | **Met** |
 | Unauthorized requests rejected (security test suite) | TBD | TBD | 100% | Pending |
-| Windows configuration compliance (lab fleet) | TBD | TBD | 100% | Pending |
+| Windows configuration compliance (10 controls) | n/a | 100% on all 10 deployments | 100% | **Met** |
 | Security event delivery success (10,000 events) | TBD | TBD | ≥ 99.9% | Pending |
 
 **Test workload:** 3 Windows Server 2022 Core VMs on AWS EC2 · 100 simulated IoT devices · 10,000 synthetic security events · virtual cameras streaming prerecorded footage.
@@ -171,7 +172,8 @@ This project was built with an AI pair-programming assistant. To be transparent 
 | Part | Scope | Authorship | Status |
 |---|---|---|---|
 | 0 | Foundations: repo, ADRs, prerequisites | Paired | In progress |
-| 1 | Manual baselines, measured by hand | Hand-written (methodology and measurements) | Not started |
+| 1 | Manual baselines, measured by hand | Hand-written (methodology and measurements) | BL-01 done; BL-02 to BL-04 not started |
+| 1b | BL-01 automation: Terraform server build, PowerShell hardening, Systems Manager verification, benchmark harness | Generated (AI-written from my runbook; I reviewed, debugged and benchmarked it) | Done |
 | 2 | Observability: Prometheus, Alertmanager, Grafana | Paired (alert rules hand-written; base config and dashboards generated) | Not started |
 | 3 | Security platform: Frigate, MQTT, virtual cameras | Generated (Docker Compose and service configs) | Not started |
 | 4 | Integration service: event consumer, normalization, de-duplication | Hand-written | Not started |
