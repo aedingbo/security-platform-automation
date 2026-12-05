@@ -46,12 +46,12 @@ A single, reproducible platform where **one pipeline run stands up an entire sit
 | Security device onboarding time | TBD | TBD | ≥ 90% reduction | Pending |
 | Mean time to recovery (MTTR) | TBD | TBD | ≥ 80% reduction | Pending |
 | Manual incident interventions | TBD | TBD | ≥ 80% reduction | Pending |
-| Configuration drift detection | TBD | TBD | ≤ 30 s | Pending |
+| Configuration drift detection (firewall disabled on purpose, 10 trials across 3 servers) | n/a | 6.2 s median, 16.8 s max detect; 9.6 s median to auto-fix | ≤ 30 s | **Met (10/10)** |
 | Security event processing latency (p95) | TBD | TBD | < 1 s | Pending |
 | Failed deployment recovery (auto-rollback) | TBD | TBD | ≤ 2 min | Pending |
 | Consecutive successful deployments | n/a | 10 / 10 | 10 / 10 | **Met** |
 | Unauthorized requests rejected (security test suite) | TBD | TBD | 100% | Pending |
-| Windows configuration compliance (10 controls) | n/a | 100% on all 10 deployments | 100% | **Met** |
+| Windows configuration compliance (10 controls) | n/a | 100% on all 10 BL-01 deployments; 3/3 servers compliant under DSC | 100% | **Met** |
 | Security event delivery success (10,000 events) | TBD | TBD | ≥ 99.9% | Pending |
 
 **Test workload:** 3 Windows Server 2022 Core VMs on AWS EC2 · 100 simulated IoT devices · 10,000 synthetic security events · virtual cameras streaming prerecorded footage.

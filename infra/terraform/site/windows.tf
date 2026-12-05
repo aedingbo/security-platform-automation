@@ -1,5 +1,6 @@
 # The site's Windows fleet. One block of code builds every server in var.windows_servers
-# (for_each), each with the same hardened settings as BL-01 and its own fixed private IP.
+# (for_each), each with its own fixed private IP. Hardening is PowerShell DSC (SiteBaseline),
+# which keeps the 10 BL-01 controls enforced instead of applying them once.
 
 resource "aws_instance" "windows" {
   for_each = var.windows_servers
@@ -31,19 +32,30 @@ resource "aws_instance" "windows" {
     delete_on_termination = true
   }
 
-  user_data = <<-EOT
-    <powershell>
-    # Cost guardrail: shut down (and therefore terminate) after ${var.self_destruct_hours} hours.
-    $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddHours(${var.self_destruct_hours})
-    $action  = New-ScheduledTaskAction -Execute "shutdown.exe" -Argument "/s /f /t 0"
-    Register-ScheduledTask -TaskName "LabSelfDestruct" -Trigger $trigger -Action $action -User "SYSTEM" -RunLevel Highest -Force | Out-Null
+  # First boot: self-destruct timer, then write the DSC files and run the bootstrap
+  # (installs modules, configures DSC to auto-correct, starts the drift watcher, applies SiteBaseline).
+  # Not indented on purpose: PowerShell here-strings must close ('@) at the start of a line.
+  # Raw user data is limited to 16 KB.
+  user_data = <<EOT
+<powershell>
+$trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddHours(${var.self_destruct_hours})
+$action  = New-ScheduledTaskAction -Execute "shutdown.exe" -Argument "/s /f /t 0"
+Register-ScheduledTask -TaskName "LabSelfDestruct" -Trigger $trigger -Action $action -User "SYSTEM" -RunLevel Highest -Force | Out-Null
 
-    # Apply the 10-control security baseline (renames the computer and restarts at the end).
-    & {
-    ${file("${path.module}/../../windows/apply-baseline.ps1")}
-    } -ComputerName "${each.key}"
-    </powershell>
-  EOT
+$dir = "C:\ProgramData\SiteDsc"
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+Set-Content -Path "$dir\SiteBaseline.ps1" -Value @'
+${file("${path.module}/../../windows/dsc/SiteBaseline.ps1")}
+'@
+Set-Content -Path "$dir\drift-watcher.ps1" -Value @'
+${file("${path.module}/../../windows/dsc/drift-watcher.ps1")}
+'@
+Set-Content -Path "$dir\bootstrap-dsc.ps1" -Value @'
+${file("${path.module}/../../windows/dsc/bootstrap-dsc.ps1")}
+'@
+& "$dir\bootstrap-dsc.ps1" -ComputerName "${each.key}"
+</powershell>
+EOT
 
   tags = {
     Name = each.key

@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-04",
+  "updated": "2026-12-05",
   "environment": {
     "cloud": "AWS us-east-2",
     "instance_type": "t3.medium",
@@ -31,10 +31,23 @@
     },
     {
       "id": "windows_configuration_compliance",
-      "scope": "10 baseline controls on each of 10 automated deployments",
+      "scope": "10 baseline controls on each of 10 automated BL-01 deployments, and on the 3-server site fleet under PowerShell DSC",
       "target": "100%",
-      "result": "100% (10/10 controls on all 10 deployments)",
+      "result": "100% (10/10 controls on all 10 BL-01 deployments; Test-DscConfiguration true on 3/3 site servers, run 20261205-114926)",
+      "source": "benchmarks/automated/results/fleet-compliance.csv",
       "target_met": true
+    },
+    {
+      "id": "configuration_drift_detection",
+      "scope": "Public firewall profile disabled on purpose on a running site server; time until the drift watcher detects it and DSC restores it, timed on the server itself. 10 trials rotating across 3 servers.",
+      "target": "<= 30 s",
+      "detect_s": { "median": 6.2, "mean": 7.4, "min": 4.2, "max": 16.8 },
+      "fix_s": { "median": 9.6, "min": 7.6, "max": 20.0 },
+      "trials_within_target": "10 of 10",
+      "restored": "10 of 10",
+      "source": "benchmarks/automated/results/drift-detection.csv",
+      "target_met": true,
+      "note": "Watcher polls Test-DscConfiguration every 10 s; detection time includes the wait until the next poll plus the test itself. One drift type (firewall) was tested."
     }
   ],
   "pending": [
@@ -42,7 +55,6 @@
     "device onboarding time (BL-02)",
     "mean time to recovery (BL-03)",
     "manual incident interventions (BL-03)",
-    "configuration drift detection time",
     "security event p95 latency",
     "failed deployment recovery time",
     "unauthorized request rejection",
