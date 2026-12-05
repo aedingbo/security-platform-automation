@@ -123,6 +123,7 @@ Each significant decision is recorded as an Architecture Decision Record (ADR) i
 | 004 | Packer golden AMI + Terraform for provisioning |
 | 005 | Ansible orchestrating PowerShell DSC for Windows compliance |
 | 006 | Canary-first patch rings with automatic halt |
+| [007](docs/adr/0007-site-cost-model.md) | Site cost model: develop offline, build only to test, no NAT gateway |
 
 *(ADRs are added as each part of the project is built.)*
 

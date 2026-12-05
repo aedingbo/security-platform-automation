@@ -29,6 +29,9 @@ __pycache__/
 .venv/
 .pytest_cache/
 
+# Private notes (status report source and build script; PDF goes to personal OneDrive)
+notes/
+
 # OS / editor
 .DS_Store
 Thumbs.db
