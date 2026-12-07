@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-05",
+  "updated": "2026-12-07",
   "environment": {
     "cloud": "AWS us-east-2",
     "instance_type": "t3.medium",
@@ -48,6 +48,23 @@
       "source": "benchmarks/automated/results/drift-detection.csv",
       "target_met": true,
       "note": "Watcher polls Test-DscConfiguration every 10 s; detection time includes the wait until the next poll plus the test itself. One drift type (firewall) was tested."
+    },
+    {
+      "id": "patch_pipeline_bad_patch_containment",
+      "scope": "Canary-first Chocolatey rollout across 3 rings (MGMT01, VMS01, DC01) through Systems Manager. Each trial: reset all servers to siteagent 1.0.0, roll out good 1.1.0, then roll out 1.2.0, which installs cleanly but crashes at start (broken on purpose). Run 20261207-095742, 10 trials.",
+      "target": "bad patch reaches the canary only",
+      "good_rollouts_completed": "10 of 10 (3 of 3 servers each)",
+      "good_rollout_s": { "median": 60.5, "min": 52.9, "max": 68.4 },
+      "bad_rollouts_halted_at_canary": "10 of 10",
+      "blast_radius_servers": { "value": 1, "of": 3, "trials": "10 of 10" },
+      "rolled_back_and_healthy": "10 of 10",
+      "fleet_healthy_after_independent_check": "10 of 10",
+      "detect_s": { "median": 39.0, "mean": 39.7, "min": 37.5, "max": 42.9 },
+      "rollback_s": { "median": 19.5, "mean": 20.5, "min": 17.0, "max": 25.3 },
+      "recovery_s": { "median": 58.0, "mean": 60.2, "min": 55.9, "max": 68.2 },
+      "source": "benchmarks/automated/results/patch-rollout.csv (raw: patch-events.csv, patch-alerts.log)",
+      "target_met": true,
+      "note": "Blast radius and timings come from the event log written by the plumbing, not from the rollout script's own report. Detection is mostly a deliberate 30 s grace period for the agent heartbeat. Run 20261207-094554 was a 1-trial smoke test (same outcome) and is not part of the 10-trial figures. Rollout logic hand-written; plumbing generated."
     }
   ],
   "pending": [

@@ -14,6 +14,11 @@ output "windows_servers" {
   }
 }
 
+output "packages_bucket" {
+  description = "Private package source for the patch pipeline."
+  value       = aws_s3_bucket.packages.bucket
+}
+
 output "rdp_allowed_from" {
   description = "The single IPv4 address allowed to connect over RDP."
   value       = local.operator_cidr

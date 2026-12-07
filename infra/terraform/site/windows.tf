@@ -32,7 +32,8 @@ resource "aws_instance" "windows" {
     delete_on_termination = true
   }
 
-  # First boot: self-destruct timer, then write the DSC files and run the bootstrap
+  # First boot: self-destruct timer, write the DSC files, install Chocolatey (before DSC, because
+  # DSC renames the server and reboots), then run the DSC bootstrap
   # (installs modules, configures DSC to auto-correct, starts the drift watcher, applies SiteBaseline).
   # Not indented on purpose: PowerShell here-strings must close ('@) at the start of a line.
   # Raw user data is limited to 16 KB.
@@ -53,6 +54,10 @@ ${file("${path.module}/../../windows/dsc/drift-watcher.ps1")}
 Set-Content -Path "$dir\bootstrap-dsc.ps1" -Value @'
 ${file("${path.module}/../../windows/dsc/bootstrap-dsc.ps1")}
 '@
+Set-Content -Path "$dir\bootstrap-choco.ps1" -Value @'
+${file("${path.module}/../../windows/choco/bootstrap-choco.ps1")}
+'@
+try { & "$dir\bootstrap-choco.ps1" } catch { }
 & "$dir\bootstrap-dsc.ps1" -ComputerName "${each.key}"
 </powershell>
 EOT

@@ -1,0 +1,17 @@
+[
+  {
+    "name": "canary",
+    "servers": ["SITE01-MGMT01"],
+    "why": "Lowest risk. If a patch breaks it, cameras and sign-in keep working."
+  },
+  {
+    "name": "ring1",
+    "servers": ["SITE01-VMS01"],
+    "why": "Video management. Patched only after the canary stays healthy."
+  },
+  {
+    "name": "ring2",
+    "servers": ["SITE01-DC01"],
+    "why": "Domain controller, the most critical server, so it goes last."
+  }
+]

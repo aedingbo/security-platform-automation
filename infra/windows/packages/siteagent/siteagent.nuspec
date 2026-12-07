@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>siteagent</id>
+    <version>__VERSION__</version>
+    <title>Site Agent</title>
+    <authors>security-platform-automation</authors>
+    <description>Stand-in for the software that runs on every site server (for example a video client). Writes a heartbeat every 5 seconds so the patch pipeline can tell it is healthy. Test package for the patch pipeline (step 6).</description>
+    <tags>site lab test</tags>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

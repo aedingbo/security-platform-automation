@@ -29,6 +29,9 @@ __pycache__/
 .venv/
 .pytest_cache/
 
+# Built packages (rebuilt by pipelines/patch/build-package.ps1)
+pipelines/patch/out/
+
 # Private notes (status report source and build script; PDF goes to personal OneDrive)
 notes/
 

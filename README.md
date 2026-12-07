@@ -47,6 +47,8 @@ A single, reproducible platform where **one pipeline run stands up an entire sit
 | Mean time to recovery (MTTR) | TBD | TBD | ≥ 80% reduction | Pending |
 | Manual incident interventions | TBD | TBD | ≥ 80% reduction | Pending |
 | Configuration drift detection (firewall disabled on purpose, 10 trials across 3 servers) | n/a | 6.2 s median, 16.8 s max detect; 9.6 s median to auto-fix | ≤ 30 s | **Met (10/10)** |
+| Bad patch blast radius (deliberately broken package, canary-first rollout, 10 trials) | n/a | 1 of 3 servers in 10/10 trials; halted, rolled back and alerted in 10/10; fleet healthy after 10/10 | Canary only | **Met (10/10)** |
+| Bad patch recovery (broken package installed until canary healthy again) | n/a | 58.0 s median (55.9 to 68.2 s): 39.0 s to detect, 19.5 s to roll back | n/a | Measured |
 | Security event processing latency (p95) | TBD | TBD | < 1 s | Pending |
 | Failed deployment recovery (auto-rollback) | TBD | TBD | ≤ 2 min | Pending |
 | Consecutive successful deployments | n/a | 10 / 10 | 10 / 10 | **Met** |
@@ -122,7 +124,7 @@ Each significant decision is recorded as an Architecture Decision Record (ADR) i
 | 003 | MQTT Last Will & Testament for device availability instead of custom polling |
 | 004 | Packer golden AMI + Terraform for provisioning |
 | 005 | Ansible orchestrating PowerShell DSC for Windows compliance |
-| 006 | Canary-first patch rings with automatic halt |
+| [006](docs/adr/0006-canary-patch-rings.md) | Canary-first patch rings with automatic halt; private, fingerprint-checked package source |
 | [007](docs/adr/0007-site-cost-model.md) | Site cost model: develop offline, build only to test, no NAT gateway |
 
 *(ADRs are added as each part of the project is built.)*
@@ -150,8 +152,11 @@ Each significant decision is recorded as an Architecture Decision Record (ADR) i
 │   └── adr/                 # Architecture Decision Records
 ├── infra/
 │   ├── packer/              # Windows Server golden image
-│   ├── terraform/           # VM provisioning
-│   └── ansible/             # Compliance baseline, DSC, patch pipeline
+│   ├── terraform/           # Site provisioning (network, Windows fleet, package source)
+│   ├── windows/             # DSC baseline, drift watcher, Chocolatey bootstrap, test package
+│   └── ansible/             # (planned)
+├── pipelines/
+│   └── patch/               # Canary-first patch rollout (Chocolatey + Systems Manager)
 ├── stack/                   # Docker Compose: Frigate, MQTT, monitoring
 ├── services/
 │   ├── integration/         # Event + device integration service
@@ -180,10 +185,10 @@ This project was built with an AI pair-programming assistant. To be transparent 
 | 4 | Integration service: event consumer, normalization, de-duplication | Hand-written | Not started |
 | 4 | Integration service: auth (JWT + RBAC), audit logging, retry/backoff | Paired | Not started |
 | 5 | IoT simulator and device availability (MQTT Last Will) | Generated | Not started |
-| 6 | Windows fleet: Terraform provisioning | Hand-written | Not started |
+| 6 | Windows fleet: Terraform site (VPC + 3 Windows servers) | Generated (reviewed and run by me) | Done |
 | 6 | Windows fleet: Packer golden AMI | Paired (scaffold generated; hardening build steps hand-written) | Not started |
-| 6 | Windows fleet: Ansible playbooks and PowerShell DSC baseline, drift detection | Hand-written | Not started |
-| 7 | Windows patch pipeline: Chocolatey, canary rings, automatic halt | Hand-written | Not started |
+| 6 | Windows fleet: PowerShell DSC baseline (10 controls) and drift watcher | Paired (controls hand-written with guidance; bootstrap and watcher generated) | Done |
+| 7 | Windows patch pipeline: Chocolatey, private package source, canary rings, automatic halt | Paired (canary rollout logic hand-written; package source, packaging, helpers and bad-package test generated) | Done |
 | 8 | Self-healing: remediation engine | Hand-written (remediation logic) | Not started |
 | 8 | Failure-injection scripts | Generated | Not started |
 | 9 | CI/CD: GitHub Actions with smoke tests and automated rollback | Hand-written | Not started |
