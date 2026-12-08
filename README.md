@@ -9,6 +9,22 @@
 
 ---
 
+## Current Status
+
+**In active development.** This repo is updated as each part is finished, so this section is always current.
+
+**Built and measured:**
+- Windows Server build and hardening automated with Terraform and PowerShell: 83.8% faster than the manual runbook (14.66 min to 2.38 min), 45 operator steps reduced to 1.
+- PowerShell DSC compliance baseline (10 CIS-based controls) with a drift watcher: drift detected in 6.2 s median and auto-fixed in 9.6 s median, 10/10 trials.
+- Canary-first Windows patch pipeline (Chocolatey, private package source): a deliberately broken patch was stopped at the canary, rolled back and alerted in 10/10 trials.
+- Physical security stack (Frigate NVR, MQTT, virtual cameras, Prometheus, Alertmanager, Grafana) on an AWS host with zero inbound ports: camera outages alerted 10/10 and cleared in a 14.7 s median.
+
+**In progress, in build order:** integration service (event pipeline, camera onboarding API, auth and audit log), IoT device simulator, self-healing remediation, CI/CD with automatic rollback, security test suite, operator portal, Grafana dashboards.
+
+The Solution table below describes the full design. Only the items listed under "Built and measured" are complete. Rows marked "Pending" in the Results table have targets, not results.
+
+---
+
 ## For Recruiters & Hiring Managers (2-minute summary)
 
 ### The Problem
@@ -52,7 +68,7 @@ A single, reproducible platform where **one pipeline run stands up an entire sit
 | Camera outage alerting (camera feed stopped on purpose on the AWS security host, 10 trials) | n/a | Alerted 10/10, 84.3 s median (71.0 to 99.8 s, including a deliberate 60 s confirmation window); cleared 10/10, 14.7 s median after recovery | n/a | Measured |
 | Security event processing latency (p95) | TBD | TBD | < 1 s | Pending |
 | Failed deployment recovery (auto-rollback) | TBD | TBD | ≤ 2 min | Pending |
-| Consecutive successful deployments | n/a | 10 / 10 | 10 / 10 | **Met** |
+| Consecutive successful automated server builds (BL-01, 10 runs) | n/a | 10 / 10 | 10 / 10 | **Met** |
 | Unauthorized requests rejected (security test suite) | TBD | TBD | 100% | Pending |
 | Windows configuration compliance (10 controls) | n/a | 100% on all 10 BL-01 deployments; 3/3 servers compliant under DSC | 100% | **Met** |
 | Security event delivery success (10,000 events) | TBD | TBD | ≥ 99.9% | Pending |
