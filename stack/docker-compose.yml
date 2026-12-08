@@ -1,0 +1,114 @@
+# Site security stack (step 7). One file describes the whole stack; `docker compose up -d` starts it.
+# Same file on the laptop (for development) and on the site's Linux host in AWS.
+#
+#   footage-prep  -> cuts the source clip into two "camera" videos (runs once, then exits)
+#   mediamtx      -> plays them as live RTSP camera streams (virtual cameras)
+#   frigate       -> records/detects people, publishes events to MQTT
+#   mosquitto     -> MQTT message broker (security events)
+#   prometheus    -> collects metrics from everything; alertmanager raises alerts; grafana shows them
+#
+# Security: every web UI is published on 127.0.0.1 only (this machine). In AWS the host has zero
+# inbound ports; operators reach the UIs through Systems Manager port forwarding.
+
+name: site-security
+
+services:
+  footage-prep:
+    image: bluenviron/mediamtx:latest-ffmpeg
+    entrypoint: ["/bin/sh", "/media/prep-footage.sh"]
+    volumes:
+      - ./media:/media
+    restart: "no"
+
+  mediamtx:
+    image: bluenviron/mediamtx:latest-ffmpeg
+    volumes:
+      - ./mediamtx/mediamtx.yml:/mediamtx.yml:ro
+      - ./media:/media:ro
+    depends_on:
+      footage-prep:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    restart: unless-stopped
+
+  frigate:
+    image: ghcr.io/blakeblackshear/frigate:0.17.2   # pinned for repeatable builds
+    shm_size: "256mb"
+    volumes:
+      - ./frigate/config.yml:/config/config.yml
+      - frigate-data:/media/frigate
+      - frigate-db:/db
+      - type: tmpfs
+        target: /tmp/cache
+        tmpfs:
+          size: 500000000
+    environment:
+      FRIGATE_DATABASE_PATH: /db/frigate.db
+    ports:
+      - "127.0.0.1:5000:5000"   # web UI + API (unauthenticated port: localhost only)
+    depends_on:
+      - mediamtx
+      - mosquitto
+    restart: unless-stopped
+
+  mosquitto-exporter:
+    image: sapcc/mosquitto-exporter:latest
+    environment:
+      BROKER_ENDPOINT: tcp://mosquitto:1883
+    depends_on:
+      - mosquitto
+    restart: unless-stopped
+
+  node-exporter:
+    image: prom/node-exporter:latest
+    pid: host
+    volumes:
+      - /:/host:ro   # read-only view of the host's disks (rslave is not supported on Docker Desktop)
+    command: ["--path.rootfs=/host"]
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    ports:
+      - "127.0.0.1:9090:9090"
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:latest
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports:
+      - "127.0.0.1:9093:9093"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in stack/.env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  frigate-data:
+  frigate-db:
+  prometheus-data:
+  grafana-data:

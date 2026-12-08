@@ -65,6 +65,17 @@
       "source": "benchmarks/automated/results/patch-rollout.csv (raw: patch-events.csv, patch-alerts.log)",
       "target_met": true,
       "note": "Blast radius and timings come from the event log written by the plumbing, not from the rollout script's own report. Detection is mostly a deliberate 30 s grace period for the agent heartbeat. Run 20261207-094554 was a 1-trial smoke test (same outcome) and is not part of the 10-trial figures. Rollout logic hand-written; plumbing generated."
+    },
+    {
+      "id": "camera_outage_alerting",
+      "scope": "Security stack on the AWS Linux host (m7i.large, Ubuntu 24.04, Docker Compose, zero inbound ports). Each trial: stop the camera server (MediaMTX), time until Alertmanager holds CameraOffline for both cameras, start it again, time until every alert clears. Timed on the host itself. Run 20261207-195011, 10 trials, after a 5-minute warm-up.",
+      "health_before_trials": { "prometheus_targets_up": "6 of 6", "person_events": 190, "recording_files": 58 },
+      "alerted": "10 of 10",
+      "detect_s": { "median": 84.3, "min": 71.0, "max": 99.8 },
+      "cleared": "10 of 10",
+      "clear_s": { "median": 14.7, "min": 13.6, "max": 29.5 },
+      "source": "benchmarks/automated/results/stack-alerts.csv (health: stack-health.log)",
+      "note": "Detection includes the alert rule's deliberate 60 s 'for' window plus up to 15 s for the next scrape and up to 15 s for the next rule evaluation. Alert rules hand-written; stack and harness generated."
     }
   ],
   "pending": [

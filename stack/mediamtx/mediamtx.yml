@@ -1,0 +1,30 @@
+# Virtual cameras: each path is one "camera" that loops a prepared video as a live RTSP stream.
+# Frigate connects to rtsp://mediamtx:8554/<camera name>, exactly as it would to a real camera.
+rtsp: yes
+rtmp: no
+hls: no
+webrtc: no
+srt: no
+
+metrics: yes
+metricsAddress: :9998
+
+# Who may do what. Streams and metrics are reachable only inside the stack's private Docker network
+# (no published ports), so the stack's own services (Frigate, Prometheus) are allowed without a password.
+authInternalUsers:
+  - user: any
+    pass:
+    ips: []
+    permissions:
+      - action: publish
+      - action: read
+      - action: playback
+      - action: metrics
+
+paths:
+  front_gate:
+    runOnInit: ffmpeg -hide_banner -loglevel error -re -stream_loop -1 -i /media/front_gate.mp4 -c copy -f rtsp rtsp://localhost:8554/front_gate
+    runOnInitRestart: yes
+  loading_dock:
+    runOnInit: ffmpeg -hide_banner -loglevel error -re -stream_loop -1 -i /media/loading_dock.mp4 -c copy -f rtsp rtsp://localhost:8554/loading_dock
+    runOnInitRestart: yes

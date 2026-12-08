@@ -19,6 +19,14 @@ output "packages_bucket" {
   value       = aws_s3_bucket.packages.bucket
 }
 
+output "security_host" {
+  description = "Linux security stack host: instance ID (for Systems Manager) and private IP. No public access."
+  value = {
+    instance_id = aws_instance.linux.id
+    private_ip  = aws_instance.linux.private_ip
+  }
+}
+
 output "rdp_allowed_from" {
   description = "The single IPv4 address allowed to connect over RDP."
   value       = local.operator_cidr

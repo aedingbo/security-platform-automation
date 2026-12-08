@@ -49,6 +49,7 @@ A single, reproducible platform where **one pipeline run stands up an entire sit
 | Configuration drift detection (firewall disabled on purpose, 10 trials across 3 servers) | n/a | 6.2 s median, 16.8 s max detect; 9.6 s median to auto-fix | ≤ 30 s | **Met (10/10)** |
 | Bad patch blast radius (deliberately broken package, canary-first rollout, 10 trials) | n/a | 1 of 3 servers in 10/10 trials; halted, rolled back and alerted in 10/10; fleet healthy after 10/10 | Canary only | **Met (10/10)** |
 | Bad patch recovery (broken package installed until canary healthy again) | n/a | 58.0 s median (55.9 to 68.2 s): 39.0 s to detect, 19.5 s to roll back | n/a | Measured |
+| Camera outage alerting (camera feed stopped on purpose on the AWS security host, 10 trials) | n/a | Alerted 10/10, 84.3 s median (71.0 to 99.8 s, including a deliberate 60 s confirmation window); cleared 10/10, 14.7 s median after recovery | n/a | Measured |
 | Security event processing latency (p95) | TBD | TBD | < 1 s | Pending |
 | Failed deployment recovery (auto-rollback) | TBD | TBD | ≤ 2 min | Pending |
 | Consecutive successful deployments | n/a | 10 / 10 | 10 / 10 | **Met** |
@@ -126,6 +127,7 @@ Each significant decision is recorded as an Architecture Decision Record (ADR) i
 | 005 | Ansible orchestrating PowerShell DSC for Windows compliance |
 | [006](docs/adr/0006-canary-patch-rings.md) | Canary-first patch rings with automatic halt; private, fingerprint-checked package source |
 | [007](docs/adr/0007-site-cost-model.md) | Site cost model: develop offline, build only to test, no NAT gateway |
+| [008](docs/adr/0008-security-host-zero-inbound.md) | Security stack host with zero inbound ports; operators connect through Systems Manager port forwarding |
 
 *(ADRs are added as each part of the project is built.)*
 
@@ -152,12 +154,12 @@ Each significant decision is recorded as an Architecture Decision Record (ADR) i
 │   └── adr/                 # Architecture Decision Records
 ├── infra/
 │   ├── packer/              # Windows Server golden image
-│   ├── terraform/           # Site provisioning (network, Windows fleet, package source)
+│   ├── terraform/           # Site provisioning (network, Windows fleet, security host, package source)
 │   ├── windows/             # DSC baseline, drift watcher, Chocolatey bootstrap, test package
 │   └── ansible/             # (planned)
 ├── pipelines/
 │   └── patch/               # Canary-first patch rollout (Chocolatey + Systems Manager)
-├── stack/                   # Docker Compose: Frigate, MQTT, monitoring
+├── stack/                   # Docker Compose: virtual cameras, Frigate, MQTT, Prometheus, Alertmanager, Grafana
 ├── services/
 │   ├── integration/         # Event + device integration service
 │   ├── portal/              # Operator self-service portal
@@ -180,8 +182,8 @@ This project was built with an AI pair-programming assistant. To be transparent 
 | 0 | Foundations: repo, ADRs, prerequisites | Paired | In progress |
 | 1 | Manual baselines, measured by hand | Hand-written (methodology and measurements) | BL-01 done; BL-02 to BL-04 not started |
 | 1b | BL-01 automation: Terraform server build, PowerShell hardening, Systems Manager verification, benchmark harness | Generated (AI-written from my runbook; I reviewed, debugged and benchmarked it) | Done |
-| 2 | Observability: Prometheus, Alertmanager, Grafana | Paired (alert rules hand-written; base config and dashboards generated) | Not started |
-| 3 | Security platform: Frigate, MQTT, virtual cameras | Generated (Docker Compose and service configs) | Not started |
+| 2 | Observability: Prometheus, Alertmanager, Grafana | Paired (alert rules hand-written; base config generated; dashboards planned) | Alerting done; dashboards not started |
+| 3 | Security platform: Frigate, MQTT, virtual cameras, Linux host on AWS with zero inbound ports | Generated (Docker Compose, service configs, host Terraform and test harness; reviewed and run by me) | Done |
 | 4 | Integration service: event consumer, normalization, de-duplication | Hand-written | Not started |
 | 4 | Integration service: auth (JWT + RBAC), audit logging, retry/backoff | Paired | Not started |
 | 5 | IoT simulator and device availability (MQTT Last Will) | Generated | Not started |
@@ -199,7 +201,7 @@ This project was built with an AI pair-programming assistant. To be transparent 
 ## Limitations & Honesty Notes
 
 - This is a **lab environment** in a single AWS VPC, not a production deployment. A VPC stands in for one data center site; real sites would run the same design on an on-premises hypervisor or bare metal (see [ADR-001](docs/adr/0001-aws-lab-environment.md)). The environment is created from code at the start of each session and destroyed at the end.
-- Instance sizes are small (burstable `t3` class) to keep costs low. Latency results are reported with the instance types used, so they can be reproduced.
+- Instance sizes are small to keep costs low: burstable `t3.medium` for the Windows servers, and a fixed-performance `m7i.large` for the security host, chosen because the stack measured about 1.5 CPUs in constant use. Latency results are reported with the instance types used, so they can be reproduced.
 - Physical cameras and IoT hardware are replaced by **virtual RTSP streams of prerecorded footage** and **simulated MQTT devices**. The Frigate integration itself is real, not mocked.
 - Computer vision is intentionally out of scope, and Frigate's built-in detector is used as-is. This is a platform engineering project.
 

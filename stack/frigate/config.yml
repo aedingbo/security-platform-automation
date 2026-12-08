@@ -1,0 +1,48 @@
+# Frigate: records the virtual cameras, detects people, and publishes events to MQTT.
+mqtt:
+  host: mosquitto
+  port: 1883
+  topic_prefix: frigate
+
+detectors:
+  cpu1:
+    type: cpu   # no GPU or AI accelerator in the lab
+    num_threads: 2   # cap the detector so it leaves room for the rest of the stack
+
+objects:
+  track:
+    - person
+
+
+snapshots:
+  enabled: true
+  retain:
+    default: 1
+
+record:
+  enabled: true   # keep video so an alert can be investigated (what happened just before a camera went dark?)
+  continuous:
+    days: 0.25   # keep 6 hours of all footage (measured: about 1 GB per hour for 2 cameras)
+
+cameras:
+  front_gate:
+    ffmpeg:
+      inputs:
+        - path: rtsp://mediamtx:8554/front_gate
+          roles: [detect, record]   # same stream for both; recording copies it without re-encoding
+    detect:
+      enabled: true   # off by default in Frigate 0.14 and later
+      width: 640    # analyze at 640x360: fewer regions to check per frame, people here are still large
+      height: 360
+      fps: 2   # 2 checks per second per camera: enough to catch a person walking past; keeps CPU within a small host
+  loading_dock:
+    ffmpeg:
+      inputs:
+        - path: rtsp://mediamtx:8554/loading_dock
+          roles: [detect, record]   # same stream for both; recording copies it without re-encoding
+    detect:
+      enabled: true   # off by default in Frigate 0.14 and later
+      width: 640    # analyze at 640x360: fewer regions to check per frame, people here are still large
+      height: 360
+      fps: 2   # 2 checks per second per camera: enough to catch a person walking past; keeps CPU within a small host
+version: 0.17-0

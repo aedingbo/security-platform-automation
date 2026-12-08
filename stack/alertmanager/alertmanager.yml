@@ -1,0 +1,12 @@
+# Alertmanager: receives alerts from Prometheus, groups them, and sends them on.
+# For now alerts are visible in the Alertmanager page (http://localhost:9093).
+# Step 12 adds a webhook receiver that triggers automatic remediation.
+route:
+  receiver: security-team
+  group_by: [alertname, instance]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 1h
+
+receivers:
+  - name: security-team

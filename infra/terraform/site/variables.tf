@@ -68,6 +68,18 @@ variable "key_name" {
   default     = "lab-windows-key"
 }
 
+variable "linux_instance_type" {
+  description = "Security stack host. m7i.large (2 vCPU, 8 GB): the stack uses about 1.5 CPUs all the time, so a fixed-performance size is cheaper than a burstable t3.large."
+  type        = string
+  default     = "m7i.large"
+}
+
+variable "linux_private_ip" {
+  description = "Fixed private IP of the security stack host."
+  type        = string
+  default     = "10.20.1.20"
+}
+
 variable "self_destruct_hours" {
   description = "Cost guardrail: each server shuts itself down (and is terminated) after this many hours."
   type        = number

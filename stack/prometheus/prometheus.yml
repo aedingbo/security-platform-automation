@@ -1,0 +1,40 @@
+# Prometheus: visits each target's /metrics page every 15 s ("scraping") and stores the numbers.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: linux-host          # CPU, memory, disk of the Linux host
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  - job_name: cameras             # virtual camera streams (MediaMTX)
+    static_configs:
+      - targets: ["mediamtx:9998"]
+
+  - job_name: frigate             # camera fps, detection speed, per-camera health
+    metrics_path: /api/metrics
+    static_configs:
+      - targets: ["frigate:5000"]
+
+  - job_name: mqtt                # MQTT broker: clients connected, messages per second
+    static_configs:
+      - targets: ["mosquitto-exporter:9234"]
+
+  - job_name: alertmanager
+    static_configs:
+      - targets: ["alertmanager:9093"]
+
+  # Windows servers (windows_exporter) are added in step 7b.

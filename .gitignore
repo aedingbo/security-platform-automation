@@ -40,3 +40,8 @@ notes/
 Thumbs.db
 .vscode/
 .claude/settings.local.json
+
+# Security stack: local secrets and downloaded/generated footage
+stack/.env
+stack/media/*.webm
+stack/media/*.mp4

@@ -1,0 +1,27 @@
+# Alert rules: when Prometheus should raise an alert. Hand-written (step 7).
+groups:
+  - name: site-security
+    rules:
+      - alert: CameraOffline
+        expr: frigate_camera_fps == 0
+        for: 1m
+        labels:
+          serverity: critical
+        annotations:
+          summary: "Camera {{ $labels.camera_name }} is offline (no video for 1 minute)"
+
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          serverity: critical
+        annotations:
+          summary: "{{ $labels.job }} is not responding"
+
+      - alert: DiskAlmostFull
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_avail_bytes{mountpoint="/"} < 0.10
+        for: 5m
+        labels:
+          serverity: warning
+        annotations:
+          summary: "Less than 10% disk space left on Linux host"
