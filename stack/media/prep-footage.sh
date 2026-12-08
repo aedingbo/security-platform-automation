@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs once inside the footage-prep container. Turns the source clip into two "camera" videos:
+# Runs once inside the footage-prep container. Turns the source clip into three "camera" videos:
 # different cropped corners of the same crossing, 1280x720, 10 fps, H.264 (what Frigate expects),
 # keyframe every second so streams start quickly. Skips work that is already done.
 set -e
@@ -23,7 +23,8 @@ make_cam() {   # name, video filter
       -c:v libx264 -preset veryfast -g 10 -pix_fmt yuv420p -an "$1.mp4"
   fi
 }
-# The source is one fixed tripod shot (like a real security camera). Two views of it:
+# The source is one fixed tripod shot (like a real security camera). Three views of it:
 make_cam front_gate "scale=1280:720"                      # the whole intersection
 make_cam loading_dock "crop=1280:720:640:180,scale=1280:720" # a fixed crop of the right side
+make_cam parking_lot "crop=1280:720:0:300,scale=1280:720"    # a fixed crop of the lower left (the "new" camera for BL-02 and onboarding)
 echo "Footage ready"

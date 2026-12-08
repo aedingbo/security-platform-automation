@@ -43,7 +43,7 @@ A single, reproducible platform where **one pipeline run stands up an entire sit
 | Windows Server provisioning + hardening time (per server) | 14.66 min (median of 3) | 2.38 min (median of 10) | n/a | **83.8% reduction** |
 | Operator steps to build and harden one server | 45 | 1 | n/a | **97.8% reduction** |
 | Manual administrative steps per site deploy | TBD | TBD | ≥ 85% reduction | Pending |
-| Security device onboarding time | TBD | TBD | ≥ 90% reduction | Pending |
+| Camera onboarding (operator steps; the manual runbook was not timed) | 16 steps ([BL-02 runbook](benchmarks/manual-baselines/BL-02-camera-onboarding.md)) | TBD (1 API call; time measured) | 1 step | Pending |
 | Mean time to recovery (MTTR) | TBD | TBD | ≥ 80% reduction | Pending |
 | Manual incident interventions | TBD | TBD | ≥ 80% reduction | Pending |
 | Configuration drift detection (firewall disabled on purpose, 10 trials across 3 servers) | n/a | 6.2 s median, 16.8 s max detect; 9.6 s median to auto-fix | ≤ 30 s | **Met (10/10)** |
@@ -180,7 +180,7 @@ This project was built with an AI pair-programming assistant. To be transparent 
 | Part | Scope | Authorship | Status |
 |---|---|---|---|
 | 0 | Foundations: repo, ADRs, prerequisites | Paired | In progress |
-| 1 | Manual baselines, measured by hand | Hand-written (methodology and measurements) | BL-01 done; BL-02 to BL-04 not started |
+| 1 | Manual baselines, measured by hand | Hand-written (methodology and measurements) | BL-01 done; BL-02 runbook written (steps counted, not timed); BL-03 and BL-04 not started |
 | 1b | BL-01 automation: Terraform server build, PowerShell hardening, Systems Manager verification, benchmark harness | Generated (AI-written from my runbook; I reviewed, debugged and benchmarked it) | Done |
 | 2 | Observability: Prometheus, Alertmanager, Grafana | Paired (alert rules hand-written; base config generated; dashboards planned) | Alerting done; dashboards not started |
 | 3 | Security platform: Frigate, MQTT, virtual cameras, Linux host on AWS with zero inbound ports | Generated (Docker Compose, service configs, host Terraform and test harness; reviewed and run by me) | Done |

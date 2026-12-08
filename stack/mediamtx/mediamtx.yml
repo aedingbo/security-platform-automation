@@ -28,3 +28,8 @@ paths:
   loading_dock:
     runOnInit: ffmpeg -hide_banner -loglevel error -re -stream_loop -1 -i /media/loading_dock.mp4 -c copy -f rtsp rtsp://localhost:8554/loading_dock
     runOnInitRestart: yes
+  # A newly installed camera: streaming, but not yet added to Frigate. Adding it is the onboarding task
+  # (manual baseline BL-02, automated later by the integration service's onboarding API).
+  parking_lot:
+    runOnInit: ffmpeg -hide_banner -loglevel error -re -stream_loop -1 -i /media/parking_lot.mp4 -c copy -f rtsp rtsp://localhost:8554/parking_lot
+    runOnInitRestart: yes

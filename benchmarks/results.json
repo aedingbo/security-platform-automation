@@ -80,7 +80,7 @@
   ],
   "pending": [
     "manual admin steps for a full site deploy (BL-04)",
-    "device onboarding time (BL-02)",
+    "camera onboarding: 16 manual steps (BL-02 runbook, not timed) vs automated steps and measured time (integration service)",
     "mean time to recovery (BL-03)",
     "manual incident interventions (BL-03)",
     "security event p95 latency",
