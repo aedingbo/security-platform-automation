@@ -3,7 +3,7 @@
 **Infrastructure-as-code platform that stands up, secures, monitors, and self-heals a data center site's physical security stack, so onboarding a new site is a pipeline run, not a project.**
 
 ![Status](https://img.shields.io/badge/status-in%20development-orange)
-![IaC](https://img.shields.io/badge/IaC-Terraform%20%7C%20Packer%20%7C%20Ansible%20%7C%20DSC-blue)
+![IaC](https://img.shields.io/badge/IaC-Terraform%20%7C%20PowerShell%20DSC-blue)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-GitHub%20Actions-black)
 ![Observability](https://img.shields.io/badge/observability-Prometheus%20%7C%20Grafana-red)
 
@@ -23,9 +23,11 @@
 - API security: short-lived signed tokens, role-based access control that denies by default, and a tamper-evident hash-chained audit log. A security test suite rejected 64/64 unauthorized requests (forged, unsigned, expired, edited tokens and wrong roles), and every refusal was audited.
 - IoT device monitoring: 100 simulated site devices (door, badge, motion, temperature sensors) over MQTT, with three layers of failure detection: Last Will, broker keepalive and an application heartbeat check. On AWS, 30 of 30 injected failures were detected: crash in 1.0 s, power or network loss in 15.1 s, and a frozen sensor in 27.5 s (medians). There were 0 false alerts over a 5-minute quiet period, and a separate alert for mass outages ([results](benchmarks/device-outage.md)).
 
-**In progress, in build order:** self-healing remediation, CI/CD with automatic rollback, operator portal, Grafana dashboards.
+**Built, AWS benchmark in progress:** self-healing remediation (an alert-driven playbook with a least-privilege executor) and CI/CD (GitHub Actions tests on every push; an OIDC deploy pipeline with a smoke test and automatic rollback). A local test fixed 5 of 5 injected failures without a human; the AWS results will replace that here.
 
-The Solution table below describes the full design. Only the items listed under "Built and measured" are complete. Rows marked "Pending" in the Results table have targets, not results.
+**Also built:** an operator portal with a guided interactive demo, and a provisioned Grafana site overview dashboard.
+
+The Solution table below describes what is built. Packer, Ansible and a single pipeline run for a whole site are future work. Rows marked "Pending" in the Results table have targets, not results.
 
 ---
 
@@ -47,12 +49,12 @@ A single, reproducible platform where **one pipeline run stands up an entire sit
 
 | Problem | What this platform does |
 |---|---|
-| Sites built by hand | **Terraform + Packer** provision an entire site (network, Windows Server fleet from a golden image, security stack host) on **AWS**; **Docker Compose** deploys the security stack from a single site config |
-| Risky changes | **GitHub Actions** pipeline tests, versions, deploys, smoke-tests, and **automatically rolls back** a failed release |
-| Windows drift & patching | **Ansible + PowerShell DSC** enforce a compliance baseline, **detect drift within seconds**, and a **Chocolatey patch pipeline** rolls updates out canary-first with automatic halt |
-| Manual on-call | **Prometheus alerts trigger automated remediation**, so services and devices recover without a human |
+| Sites built by hand | **Terraform** provisions an entire site (network, 3 hardened Windows servers, security stack host, private package source) on **AWS**; **Docker Compose** deploys the security stack |
+| Risky changes | **GitHub Actions** tests every push; a deploy pipeline signs in to AWS with **OIDC** (no stored keys), ships a versioned release of the integration service, smoke-tests its behaviour, and **automatically rolls back** a failed release |
+| Windows drift & patching | **PowerShell DSC** enforces a 10-control compliance baseline, **detects drift within seconds** and fixes it; a **Chocolatey patch pipeline** rolls updates out canary-first with automatic halt |
+| Manual on-call | **Prometheus alerts trigger a remediation playbook** that power-cycles devices and restarts frozen services, verifies the fix, and escalates to a human when it is not safe or not working |
 | Noisy security events | An **integration service** consumes **Frigate** (open-source NVR) events over **MQTT** and its **REST API**, then normalizes, de-duplicates, authenticates, audits, and exposes them |
-| Device onboarding | **Automated onboarding** registers cameras/IoT devices in seconds, including a **self-service portal for non-engineers** on the security team |
+| Device onboarding | **One authenticated API call** onboards a camera and confirms it is live, monitored and recording; an **operator portal** shows devices, events, self-healing actions and the audit log in plain language |
 
 ### Results
 
@@ -62,7 +64,7 @@ A single, reproducible platform where **one pipeline run stands up an entire sit
 |---|---|---|---|---|
 | Windows Server provisioning + hardening time (per server) | 14.66 min (median of 3) | 2.38 min (median of 10) | n/a | **83.8% reduction** |
 | Operator steps to build and harden one server | 45 | 1 | n/a | **97.8% reduction** |
-| Manual administrative steps per site deploy | TBD | TBD | ≥ 85% reduction | Pending |
+| Manual administrative steps per site deploy (BL-04) | Not measured | Not measured | n/a | Future work |
 | Camera onboarding (operator steps; the manual runbook was not timed) | 16 steps ([BL-02 runbook](benchmarks/manual-baselines/BL-02-camera-onboarding.md)) | 1 API call; 50.5 s median, 10/10 onboarded on AWS (44.8 to 162.0 s; the slowest was the first trial after boot) | 1 step | **Met (10/10)** |
 | Mean time to recovery (MTTR), automated remediation | Not measured (no manual baseline, by decision) | TBD | Recovery without a human | Pending |
 | Incidents resolved without a human (self-healing) | n/a | TBD | All injected failures | Pending |
@@ -123,13 +125,11 @@ flowchart LR
 
         svc -. metrics .-> prom
         frigate -. metrics .-> prom
-        fleet -. metrics .-> prom
-        rem -->|restart / reconfigure| docker
-        rem -->|re-apply baseline| fleet
+        rem -->|"restart / power-cycle<br/>(allowlisted executor)"| docker
     end
 
-    tf["Terraform + Packer<br/>VPC, golden AMI,<br/>instances"] --> host
-    ans["Ansible + PowerShell DSC<br/>compliance, drift,<br/>Chocolatey patch rings"] --> fleet
+    tf["Terraform<br/>VPC, instances,<br/>package source"] --> host
+    ans["PowerShell DSC<br/>compliance, drift,<br/>Chocolatey patch rings"] --> fleet
     operator["Security Operator<br/>(non-engineer)"] --> portal
 ```
 
@@ -144,8 +144,8 @@ Each significant decision is recorded as an Architecture Decision Record (ADR) i
 | [001](docs/adr/0001-aws-lab-environment.md) | AWS VPC as the lab site, torn down between sessions, instead of a local Hyper-V lab *(host RAM constraint)* |
 | 002 | Frigate + MQTT as an open, API-driven stand-in for commercial VMS platforms (e.g., Genetec) |
 | 003 | MQTT Last Will & Testament for device availability instead of custom polling |
-| 004 | Packer golden AMI + Terraform for provisioning |
-| 005 | Ansible orchestrating PowerShell DSC for Windows compliance |
+| 004 | *(Future work)* Packer golden AMI; servers are currently built from the stock AMI and hardened at boot |
+| 005 | *(Future work)* Ansible orchestration; PowerShell DSC is currently delivered through Systems Manager |
 | [006](docs/adr/0006-canary-patch-rings.md) | Canary-first patch rings with automatic halt; private, fingerprint-checked package source |
 | [007](docs/adr/0007-site-cost-model.md) | Site cost model: develop offline, build only to test, no NAT gateway |
 | [008](docs/adr/0008-security-host-zero-inbound.md) | Security stack host with zero inbound ports; operators connect through Systems Manager port forwarding |
@@ -158,8 +158,8 @@ Each significant decision is recorded as an Architecture Decision Record (ADR) i
 
 | Layer | Tools |
 |---|---|
-| Cloud & provisioning | AWS (VPC, EC2, IAM, OIDC), Terraform, Packer, Windows Server 2022 Core |
-| Configuration & compliance | Ansible (WinRM), PowerShell DSC, Chocolatey |
+| Cloud & provisioning | AWS (VPC, EC2, IAM, OIDC, S3, Systems Manager), Terraform, Windows Server 2022 Core |
+| Configuration & compliance | PowerShell DSC, Chocolatey |
 | Security platform | Frigate NVR, Mosquitto MQTT, MediaMTX (virtual RTSP cameras) |
 | Integration service | Python 3.12, FastAPI, paho-mqtt, SQLite, JWT + RBAC, pytest |
 | CI/CD | GitHub Actions (OIDC to AWS), Docker Compose |
@@ -174,20 +174,18 @@ Each significant decision is recorded as an Architecture Decision Record (ADR) i
 │   ├── architecture.md      # Component details, data flows, security model
 │   └── adr/                 # Architecture Decision Records
 ├── infra/
-│   ├── packer/              # Windows Server golden image
-│   ├── terraform/           # Site provisioning (network, Windows fleet, security host, package source)
-│   ├── windows/             # DSC baseline, drift watcher, Chocolatey bootstrap, test package
-│   └── ansible/             # (planned)
+│   ├── terraform/           # Site provisioning (network, Windows fleet, security host, package source) and the GitHub deploy role
+│   └── windows/             # DSC baseline, drift watcher, Chocolatey bootstrap, test package
 ├── pipelines/
 │   └── patch/               # Canary-first patch rollout (Chocolatey + Systems Manager)
-├── stack/                   # Docker Compose: virtual cameras, Frigate, MQTT, Prometheus, Alertmanager, Grafana
+├── stack/                   # Docker Compose: virtual cameras, Frigate, MQTT, Prometheus, Alertmanager, Grafana, deploy script
 ├── services/
-│   ├── integration/         # Event + device integration service
-│   ├── portal/              # Operator self-service portal
-│   ├── remediation/         # Alert-driven auto-remediation
+│   ├── integration/         # Event + device integration service; operator portal in app/portal
+│   ├── remediator/          # Alert-driven remediation playbook and the allowlisted executor
 │   └── iot-simulator/       # 100 simulated IoT devices
+├── tools/                   # Demo data, snapshot and screenshot helpers
 ├── benchmarks/              # Reproducible benchmark scripts + raw results
-└── .github/workflows/       # CI/CD pipelines
+└── .github/workflows/       # CI and deploy pipelines
 ```
 
 ## Project Roadmap and Authorship
@@ -200,24 +198,23 @@ This project was built with an AI pair-programming assistant. To be transparent 
 
 | Part | Scope | Authorship | Status |
 |---|---|---|---|
-| 0 | Foundations: repo, ADRs, prerequisites | Paired | In progress |
-| 1 | Manual baselines, measured by hand | Hand-written (methodology and measurements) | BL-01 done; BL-02 runbook written (steps counted, not timed); BL-03 skipped by decision (self-healing reported as absolute recovery time); BL-04 not started |
+| 0 | Foundations: repo, ADRs, prerequisites | Paired | Done |
+| 1 | Manual baselines, measured by hand | Hand-written (methodology and measurements) | BL-01 done; BL-02 runbook written (steps counted, not timed); BL-03 skipped by decision (self-healing reported as absolute recovery time); BL-04 future work |
 | 1b | BL-01 automation: Terraform server build, PowerShell hardening, Systems Manager verification, benchmark harness | Generated (AI-written from my runbook; I reviewed, debugged and benchmarked it) | Done |
-| 2 | Observability: Prometheus, Alertmanager, Grafana | Paired (alert rules hand-written; base config generated; dashboards planned) | Alerting done; dashboards not started |
+| 2 | Observability: Prometheus, Alertmanager, Grafana | Paired (alert rules hand-written; base config and dashboard generated) | Done |
 | 3 | Security platform: Frigate, MQTT, virtual cameras, Linux host on AWS with zero inbound ports | Generated (Docker Compose, service configs, host Terraform and test harness; reviewed and run by me) | Done |
 | 4 | Integration service: event consumer, normalization, de-duplication | Hand-written (normalize and de-duplicate logic); Paired (MQTT listener, storage, API and tests generated) | Done and measured |
-| 4 | Integration service: auth (JWT + RBAC), audit logging, retry/backoff | Paired | Not started |
-| 5 | IoT simulator and device availability (MQTT Last Will) | Generated | Not started |
+| 4 | Integration service: camera onboarding API, auth (JWT + RBAC), audit logging | Paired | Done and measured |
+| 5 | IoT simulator and device availability (Last Will, keepalive, heartbeat) | Paired (device state rule hand-written; simulator and registry generated) | Done and measured |
 | 6 | Windows fleet: Terraform site (VPC + 3 Windows servers) | Generated (reviewed and run by me) | Done |
-| 6 | Windows fleet: Packer golden AMI | Paired (scaffold generated; hardening build steps hand-written) | Not started |
+| 6 | Windows fleet: Packer golden AMI | n/a | Future work |
 | 6 | Windows fleet: PowerShell DSC baseline (10 controls) and drift watcher | Paired (controls hand-written with guidance; bootstrap and watcher generated) | Done |
 | 7 | Windows patch pipeline: Chocolatey, private package source, canary rings, automatic halt | Paired (canary rollout logic hand-written; package source, packaging, helpers and bad-package test generated) | Done |
-| 8 | Self-healing: remediation engine | Hand-written (remediation logic) | Not started |
-| 8 | Failure-injection scripts | Generated | Not started |
-| 9 | CI/CD: GitHub Actions with smoke tests and automated rollback | Hand-written | Not started |
-| 10 | Operator portal for non-engineers | Generated (front end); Paired (API integration) | Not started |
-| 11 | Benchmark suite | Paired (methodology hand-written; timing harness generated) | Not started |
-| 11 | Engineering benchmark report | Paired | Not started |
+| 8 | Self-healing: remediation playbook, safety guard, allowlisted executor, failure-injection test | Generated (reviewed and run by me) | Built; AWS benchmark in progress |
+| 9 | CI/CD: GitHub Actions tests, OIDC deploy, smoke test, automatic rollback | Generated (reviewed and run by me) | Built; AWS benchmark in progress |
+| 10 | Operator portal with guided interactive demo | Generated (front end); Paired (API integration) | Done |
+| 11 | Benchmark suite | Paired (methodology hand-written; timing harness generated) | Done |
+| 11 | Full-site deploy from one pipeline run (BL-04) | n/a | Future work |
 
 ## Limitations & Honesty Notes
 
@@ -228,4 +225,22 @@ This project was built with an AI pair-programming assistant. To be transparent 
 
 ## Getting Started
 
-*Setup instructions will be added as each part is completed.*
+**Run the security stack locally** (Docker Desktop):
+
+```powershell
+cd stack
+copy .env.example .env      # then set the passwords and token key in .env
+docker compose up -d --build
+```
+
+The portal is at http://localhost:8000/portal/ and Grafana at http://localhost:3000. To try the portal without running anything, open it in demo mode by adding `?demo` to the URL; it replays recorded data and starts a guided tour.
+
+**Build the lab site on AWS** (costs money while running; destroy it after):
+
+```powershell
+terraform -chdir=infra/terraform/site init
+terraform -chdir=infra/terraform/site apply
+terraform -chdir=infra/terraform/site destroy
+```
+
+Each benchmark has a runner in [`benchmarks/automated/`](benchmarks/automated/) and a write-up in [`benchmarks/`](benchmarks/).
