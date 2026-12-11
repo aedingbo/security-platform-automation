@@ -1,0 +1,88 @@
+# CD (step 14): deploy a version of the integration service to the lab site, with automatic rollback.
+#
+#   Actions tab -> "Deploy integration service" -> Run workflow -> pick a branch, tag or commit.
+#
+# 1. Tests run again on exactly what is being deployed.
+# 2. GitHub signs in to AWS with a short-lived OIDC token (no AWS keys stored in GitHub). The role can only
+#    upload releases and run commands on the security host (infra/terraform/github-deploy).
+# 3. The release is uploaded to the site bucket, and stack/deploy/deploy.sh runs on the host through Systems
+#    Manager: build, switch, smoke test, and roll back automatically if the smoke test fails.
+# The run fails (red) if the release was rolled back, so a bad release is visible even though the site stayed up.
+name: Deploy integration service
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to deploy
+        required: true
+        default: main
+
+permissions:
+  id-token: write    # to request the OIDC token
+  contents: read
+
+concurrency:
+  group: deploy-lab-site    # one deploy at a time; queued, never cancelled halfway
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Test the release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - run: |
+          docker build -t integration services/integration
+          docker run --rm integration python -m pytest -q
+
+  deploy:
+    name: Deploy to the lab site
+    needs: test
+    runs-on: ubuntu-latest
+    environment: lab-site
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-2
+
+      - name: Find the site
+        run: |
+          bucket=$(aws s3api list-buckets --query "Buckets[?starts_with(Name, 'site01-packages-')].Name | [0]" --output text)
+          instance=$(aws ec2 describe-instances --filters Name=tag:Role,Values=security-stack Name=instance-state-name,Values=running \
+            --query 'Reservations[0].Instances[0].InstanceId' --output text)
+          if [ "$bucket" = "None" ] || [ "$instance" = "None" ]; then
+            echo "::error::The lab site is not running (it is created per session with terraform apply)."; exit 1
+          fi
+          echo "BUCKET=$bucket" >> "$GITHUB_ENV"
+          echo "INSTANCE=$instance" >> "$GITHUB_ENV"
+          echo "VERSION=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_ENV"
+
+      - name: Upload the release
+        run: |
+          tar -czf release.tar.gz -C services/integration .
+          aws s3 cp release.tar.gz "s3://$BUCKET/site/releases/integration-$VERSION.tar.gz" --only-show-errors
+          echo "Release $VERSION uploaded"
+
+      - name: Deploy, smoke test, roll back if needed
+        run: |
+          id=$(aws ssm send-command --instance-ids "$INSTANCE" --document-name AWS-RunShellScript \
+            --parameters "commands=[\"sh /opt/site-security/deploy/deploy.sh $VERSION $BUCKET\"],executionTimeout=[\"900\"]" \
+            --query Command.CommandId --output text)
+          status=Pending
+          while [ "$status" = "Pending" ] || [ "$status" = "InProgress" ] || [ "$status" = "Delayed" ]; do
+            sleep 5
+            status=$(aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCE" --query Status --output text 2>/dev/null || echo Pending)
+          done
+          aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCE" --query StandardOutputContent --output text
+          if [ "$status" != "Success" ]; then
+            echo "::error::Deploy of $VERSION did not go live (status $status). See the output above: rolled back or failed."
+            exit 1
+          fi

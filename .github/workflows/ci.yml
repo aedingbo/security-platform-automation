@@ -1,0 +1,73 @@
+# CI (step 14): every push and pull request is tested before it can be deployed.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  services:
+    name: Service tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Integration service (build the real image, run its tests inside it)
+        run: |
+          docker build -t integration services/integration
+          docker run --rm integration python -m pytest -q
+
+      - name: Self-healing remediator
+        run: |
+          docker build -t remediator services/remediator
+          docker run --rm remediator python -m pytest -q
+
+      - name: IoT simulator builds
+        run: docker build -t iot-simulator services/iot-simulator
+
+      - name: Benchmark scripts compile
+        run: python3 -m py_compile benchmarks/automated/*.py services/iot-simulator/simulator.py
+
+  config:
+    name: Infrastructure and config checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform format
+        run: terraform fmt -check -recursive infra
+
+      - name: Terraform validate (every root module, no AWS credentials needed)
+        run: |
+          for dir in infra/terraform/*/; do
+            echo "::group::$dir"
+            terraform -chdir="$dir" init -backend=false -input=false > /dev/null
+            terraform -chdir="$dir" validate
+            echo "::endgroup::"
+          done
+
+      - name: Prometheus config and alert rules
+        run: |
+          docker run --rm -v "$PWD/stack/prometheus:/etc/prometheus:ro" --entrypoint promtool prom/prometheus:latest \
+            check config /etc/prometheus/prometheus.yml
+
+      - name: Alertmanager config
+        run: |
+          docker run --rm -v "$PWD/stack/alertmanager:/a:ro" --entrypoint amtool prom/alertmanager:latest \
+            check-config /a/alertmanager.yml
+
+      - name: Docker Compose file
+        env:   # placeholders: the real values are generated on the host and never stored in the repo
+          GRAFANA_ADMIN_PASSWORD: ci-placeholder
+          AUTH_JWT_SECRET: ci-placeholder-ci-placeholder-ci-placeholder
+          AUTH_VIEWER_PASSWORD: ci-placeholder
+          AUTH_OPERATOR_PASSWORD: ci-placeholder
+          AUTH_ADMIN_PASSWORD: ci-placeholder
+        run: docker compose -f stack/docker-compose.yml config --quiet
+
+      - name: Shell scripts
+        run: shellcheck -S error stack/deploy/deploy.sh stack/media/*.sh
