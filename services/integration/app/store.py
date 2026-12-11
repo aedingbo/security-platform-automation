@@ -4,6 +4,7 @@ The primary key (event_id, phase) is a second safety net against duplicates: eve
 the de-duplicator (for example after a service restart, when its memory is empty), the database
 refuses to store it twice.
 """
+import hashlib
 import logging
 import sqlite3
 import threading
@@ -27,6 +28,29 @@ CREATE TABLE IF NOT EXISTS events (
 """
 
 COLUMNS = ["event_id", "phase", "source", "camera", "label", "score", "started_utc", "received_utc"]
+
+AUDIT_SCHEMA = """
+CREATE TABLE IF NOT EXISTS audit (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    time_utc    TEXT NOT NULL,
+    user        TEXT NOT NULL,
+    role        TEXT NOT NULL,
+    action      TEXT NOT NULL,
+    target      TEXT NOT NULL,
+    result      TEXT NOT NULL,
+    detail      TEXT NOT NULL,
+    client      TEXT NOT NULL,
+    prev_hash   TEXT NOT NULL,
+    entry_hash  TEXT NOT NULL
+)
+"""
+AUDIT_COLUMNS = ["time_utc", "user", "role", "action", "target", "result", "detail", "client"]
+GENESIS_HASH = "0" * 64   # the "previous hash" of the very first entry
+
+
+def _audit_hash(prev_hash: str, values: list) -> str:
+    # \x1f (unit separator) between fields, so "ab"+"c" and "a"+"bc" can't produce the same hash.
+    return hashlib.sha256("\x1f".join([prev_hash, *map(str, values)]).encode()).hexdigest()
 
 
 # Write-path settings, kept switchable so the latency investigation can be reproduced
@@ -58,6 +82,7 @@ class EventStore:
                 self._db.execute("PRAGMA synchronous=NORMAL")
                 self._db.execute(f"PRAGMA wal_autocheckpoint={0 if mode == 'wal-bg' else 1000}")
             self._db.execute(SCHEMA)
+            self._db.execute(AUDIT_SCHEMA)
             self._db.commit()
         log.info("event store ready: %s (mode %s)", path, mode)
         if mode == "wal-bg":
@@ -91,6 +116,45 @@ class EventStore:
             log.warning("slow save %.0f ms (lock wait %.0f, insert %.0f, commit %.0f)",
                         (t3 - t0) * 1000, (t1 - t0) * 1000, (t2 - t1) * 1000, (t3 - t2) * 1000)
         return cur.rowcount == 1
+
+    # --- audit log ------------------------------------------------------------------------------
+    # Append-only: the API can add entries and read them, never change or delete them.
+    # Tamper-evident: each entry stores a hash of its own content plus the previous entry's hash (a hash
+    # chain). Editing or deleting an old entry breaks every hash after it, and verify_audit() reports where.
+
+    def record_audit(self, user: str | None, role: str | None, action: str, target: str,
+                     result: str, detail: str = "", client: str | None = None) -> None:
+        time_utc = datetime.now(timezone.utc).isoformat()
+        with self._lock:
+            last = self._db.execute("SELECT entry_hash FROM audit ORDER BY id DESC LIMIT 1").fetchone()
+            prev_hash = last[0] if last else GENESIS_HASH
+            values = [time_utc, user or "-", role or "-", action, target, result, detail[:500], client or "-"]
+            entry_hash = _audit_hash(prev_hash, values)
+            self._db.execute(
+                f"INSERT INTO audit ({','.join(AUDIT_COLUMNS)}, prev_hash, entry_hash) "
+                f"VALUES ({','.join('?' for _ in AUDIT_COLUMNS)}, ?, ?)",
+                values + [prev_hash, entry_hash],
+            )
+            self._db.commit()
+
+    def recent_audit(self, limit: int = 100) -> list[dict]:
+        cols = ["id"] + AUDIT_COLUMNS
+        with self._lock:
+            rows = self._db.execute(f"SELECT {','.join(cols)} FROM audit ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        return [dict(zip(cols, r)) for r in rows]
+
+    def verify_audit(self) -> dict:
+        """Recompute the whole chain. Reports the first entry that doesn't match, if any."""
+        with self._lock:
+            rows = self._db.execute(
+                f"SELECT id, {','.join(AUDIT_COLUMNS)}, prev_hash, entry_hash FROM audit ORDER BY id").fetchall()
+        expected_prev = GENESIS_HASH
+        for row in rows:
+            entry_id, values, prev_hash, entry_hash = row[0], list(row[1:-2]), row[-2], row[-1]
+            if prev_hash != expected_prev or _audit_hash(prev_hash, values) != entry_hash:
+                return {"intact": False, "entries": len(rows), "first_bad_id": entry_id}
+            expected_prev = entry_hash
+        return {"intact": True, "entries": len(rows)}
 
     def recent(self, limit: int = 50, camera: str | None = None) -> list[dict]:
         sql = f"SELECT {','.join(COLUMNS)} FROM events"

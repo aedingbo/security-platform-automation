@@ -50,6 +50,8 @@ locals {
       "sh /opt/site-security/media/get-footage.sh",
       # Grafana admin password: generated on the server, never stored in code or notes.
       "umask 077 && echo \"GRAFANA_ADMIN_PASSWORD=$(openssl rand -hex 16)\" > /opt/site-security/.env",
+      # Integration service login: token signing key and lab account passwords, generated here, never stored in code.
+      "umask 077 && for v in AUTH_JWT_SECRET AUTH_VIEWER_PASSWORD AUTH_OPERATOR_PASSWORD AUTH_ADMIN_PASSWORD; do echo \"$v=$(openssl rand -hex 32)\" >> /opt/site-security/.env; done",
       # The integration service runs as a non-root user (uid 1000) and appends to the camera inventory.
       "chown -R 1000:1000 /opt/site-security/inventory",
       "cd /opt/site-security && docker compose up -d",

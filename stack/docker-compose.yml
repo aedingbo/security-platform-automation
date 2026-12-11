@@ -67,6 +67,12 @@ services:
       PROMETHEUS_URL: http://prometheus:9090
       INVENTORY_PATH: /inventory/cameras.csv
       ALLOWED_STREAM_HOSTS: mediamtx          # camera streams may only point here (blocks SSRF)
+      # Login: token signing key and the 3 lab account passwords, from stack/.env (never in code).
+      # The service refuses to start if any is missing or too short.
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:?Set AUTH_JWT_SECRET in stack/.env}
+      AUTH_VIEWER_PASSWORD: ${AUTH_VIEWER_PASSWORD:?Set AUTH_VIEWER_PASSWORD in stack/.env}
+      AUTH_OPERATOR_PASSWORD: ${AUTH_OPERATOR_PASSWORD:?Set AUTH_OPERATOR_PASSWORD in stack/.env}
+      AUTH_ADMIN_PASSWORD: ${AUTH_ADMIN_PASSWORD:?Set AUTH_ADMIN_PASSWORD in stack/.env}
     volumes:
       - integration-data:/data
       - ./inventory:/inventory                # the site's camera inventory (onboarding appends to it)

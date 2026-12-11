@@ -1,10 +1,13 @@
 """Integration service entry point.
 
 Flow:  Frigate -> MQTT topic frigate/events -> on_message() -> normalize() -> Deduplicator -> SQLite
-API:   GET /health, GET /events, GET /metrics (Prometheus)
+API:   POST /token (login), GET /events, GET /cameras, POST /cameras (onboard), GET /audit, GET /audit/verify
+       GET /health and GET /metrics/ (Prometheus) stay open: they reveal no site data.
 
-normalize() and Deduplicator live in events.py (hand-written); this file is the plumbing around them.
+Hand-written parts: normalize() and Deduplicator (events.py), validate_camera() (validation.py) and
+check_access() (authz.py). This file is the plumbing around them.
 """
+import csv
 import json
 import logging
 import os
@@ -12,10 +15,13 @@ import time
 from contextlib import asynccontextmanager
 
 import paho.mqtt.client as mqtt
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from prometheus_client import Counter, Histogram, make_asgi_app
 from pydantic import BaseModel
 
+from .auth import Auth
+from .authz import check_access
 from .events import Deduplicator, normalize
 from .onboarding import Onboarder, OnboardingError
 from .store import EventStore
@@ -50,6 +56,15 @@ LATENCY = Histogram(
 store = EventStore(DB_PATH, SQLITE_MODE)
 dedup = Deduplicator()
 onboarder = Onboarder(FRIGATE_URL, PROMETHEUS_URL, INVENTORY_PATH)
+# Fails at startup (service won't run) if the signing key or any password is missing or too short.
+auth = Auth(os.getenv("AUTH_JWT_SECRET", ""), {
+    "viewer": os.getenv("AUTH_VIEWER_PASSWORD", ""),
+    "operator": os.getenv("AUTH_OPERATOR_PASSWORD", ""),
+    "admin": os.getenv("AUTH_ADMIN_PASSWORD", ""),
+})
+
+LOGINS = Counter("integration_logins_total", "Login attempts", ["result"])
+DENIED = Counter("integration_requests_denied_total", "Requests refused by the access check", ["status"])
 
 ONBOARDED = Counter("integration_cameras_onboarded_total", "Camera onboarding requests", ["result"])
 ONBOARD_SECONDS = Histogram(
@@ -112,20 +127,72 @@ def health():
     return {"status": "ok"}
 
 
+# --- login and access control -------------------------------------------------------------------
+bearer = HTTPBearer(auto_error=False)   # reads "Authorization: Bearer <token>"; missing is handled below
+
+
+def client_of(request: Request) -> str:
+    return request.client.host if request.client else "-"
+
+
+def require(permission: str):
+    """Route dependency: verify the token, then ask check_access() (hand-written) for the decision.
+    Every refusal is written to the audit log."""
+    def dependency(request: Request, creds: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
+        claims = auth.verify(creds.credentials) if creds else None
+        status, reason = check_access(claims, permission)
+        if status != 200:
+            DENIED.labels(status=str(status)).inc()
+            store.record_audit((claims or {}).get("sub"), (claims or {}).get("role"), permission,
+                               request.url.path, "denied", f"{status} {reason}", client_of(request))
+            headers = {"WWW-Authenticate": "Bearer"} if status == 401 else None
+            raise HTTPException(status, detail=reason, headers=headers)
+        return claims
+    return dependency
+
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+@app.post("/token")
+def login(req: LoginRequest, request: Request):
+    if not auth.check_password(req.username, req.password):
+        LOGINS.labels(result="failed").inc()
+        store.record_audit(req.username[:64], None, "login", "/token", "failed", "wrong username or password",
+                           client_of(request))
+        # Same message whether the user exists or not, so the reply can't be used to discover usernames.
+        raise HTTPException(401, detail="wrong username or password", headers={"WWW-Authenticate": "Bearer"})
+    LOGINS.labels(result="ok").inc()
+    token = auth.issue_token(req.username)
+    store.record_audit(req.username, req.username, "login", "/token", "ok", "", client_of(request))
+    return token
+
+
+# --- site data ----------------------------------------------------------------------------------
 @app.get("/events")
-def events(limit: int = Query(50, ge=1, le=500), camera: str | None = None):
+def events(limit: int = Query(50, ge=1, le=500), camera: str | None = None,
+           user: dict = Depends(require("events:read"))):
     return store.recent(limit=limit, camera=camera)
+
+
+@app.get("/cameras")
+def cameras(user: dict = Depends(require("cameras:read"))):
+    """The site's camera inventory."""
+    with open(INVENTORY_PATH, newline="") as f:
+        return list(csv.DictReader(f))
 
 
 class CameraRequest(BaseModel):
     name: str
     stream: str
     location: str
-    added_by: str = "api"   # part C replaces this with the logged-in user
+    # No "added_by" field: the inventory records the logged-in user, not what the request claims.
 
 
 @app.post("/cameras", status_code=201)
-def onboard_camera(req: CameraRequest):
+def onboard_camera(req: CameraRequest, request: Request, user: dict = Depends(require("cameras:onboard"))):
     """Onboard a camera: the automated version of the 16-step BL-02 runbook.
 
     Takes 30 to 90 seconds because it waits for Frigate to restart and for the first recording, so the
@@ -136,18 +203,39 @@ def onboard_camera(req: CameraRequest):
     except OSError as exc:
         raise HTTPException(503, detail=f"Frigate is not reachable: {exc}") from exc
 
-    errors = validate_camera(req.model_dump(), existing, ALLOWED_STREAM_HOSTS)
+    def audit(result: str, detail: str) -> None:
+        store.record_audit(user["sub"], user["role"], "cameras:onboard", req.name[:64], result, detail,
+                           client_of(request))
+
+    request_fields = req.model_dump() | {"added_by": user["sub"]}
+    errors = validate_camera(request_fields, existing, ALLOWED_STREAM_HOSTS)
     if errors:
         ONBOARDED.labels(result="rejected").inc()
+        audit("rejected", "; ".join(errors))
         raise HTTPException(422, detail={"status": "rejected", "errors": errors})
 
+    audit("started", req.stream)
     try:
-        result = onboarder.onboard(req.name, req.stream, req.location, req.added_by)
+        result = onboarder.onboard(req.name, req.stream, req.location, user["sub"])
     except OnboardingError as exc:
         ONBOARDED.labels(result="failed").inc()
+        audit("failed", f"{exc.step}: {exc.message}")
         log.warning("onboarding %s failed at %s: %s", req.name, exc.step, exc.message)
         raise HTTPException(502, detail=exc.to_dict()) from exc
     ONBOARDED.labels(result="onboarded").inc()
     ONBOARD_SECONDS.observe(result["total_seconds"])
-    log.info("onboarded %s in %.1f s", req.name, result["total_seconds"])
+    audit("onboarded", f"{result['total_seconds']} s")
+    log.info("onboarded %s in %.1f s by %s", req.name, result["total_seconds"], user["sub"])
     return result
+
+
+# --- audit ----------------------------------------------------------------------------------------
+@app.get("/audit")
+def audit_log(limit: int = Query(100, ge=1, le=1000), user: dict = Depends(require("audit:read"))):
+    return store.recent_audit(limit)
+
+
+@app.get("/audit/verify")
+def audit_verify(user: dict = Depends(require("audit:read"))):
+    """Recompute the audit hash chain: proves no entry was edited or deleted."""
+    return store.verify_audit()
