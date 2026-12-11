@@ -152,7 +152,8 @@ class EventStore:
             self._db.commit()
 
     def recent_audit(self, limit: int = 100) -> list[dict]:
-        cols = ["id"] + AUDIT_COLUMNS
+        # Hashes included, so anyone with audit access can re-check the chain themselves (the portal does).
+        cols = ["id"] + AUDIT_COLUMNS + ["prev_hash", "entry_hash"]
         with self._lock:
             rows = self._db.execute(f"SELECT {','.join(cols)} FROM audit ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
         return [dict(zip(cols, r)) for r in rows]

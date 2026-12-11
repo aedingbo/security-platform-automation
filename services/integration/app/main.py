@@ -18,8 +18,12 @@ import time
 from contextlib import asynccontextmanager
 
 import paho.mqtt.client as mqtt
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+import urllib.request
+from pathlib import Path
+
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.staticfiles import StaticFiles
 from prometheus_client import Counter, Gauge, Histogram, make_asgi_app
 from pydantic import BaseModel
 
@@ -44,6 +48,8 @@ INVENTORY_PATH = os.getenv("INVENTORY_PATH", "/inventory/cameras.csv")
 ALLOWED_STREAM_HOSTS = set(os.getenv("ALLOWED_STREAM_HOSTS", "mediamtx").split(","))
 DEVICE_INVENTORY_PATH = os.getenv("DEVICE_INVENTORY_PATH", "/inventory/devices.csv")
 DEVICE_TOPICS = ["site/devices/+/status", "site/devices/+/telemetry"]
+REMEDIATOR_URL = os.getenv("REMEDIATOR_URL", "http://remediator:9000")
+PORTAL_DIR = Path(__file__).parent / "portal"
 
 log = logging.getLogger("integration")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -161,6 +167,19 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Site security integration service", lifespan=lifespan)
 app.mount("/metrics", make_asgi_app())
+
+
+@app.middleware("http")
+async def portal_security_headers(request: Request, call_next):
+    """The operator portal (step 16) runs only its own code: no inline scripts, no other sites, no framing."""
+    response = await call_next(request)
+    if request.url.path.startswith("/portal"):
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; "
+            "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 @app.get("/health")
@@ -285,6 +304,29 @@ def device_changes(limit: int = Query(100, ge=1, le=1000), device: str | None = 
     return store.recent_device_changes(limit, device)
 
 
+@app.get("/remediation")
+def remediation(limit: int = Query(50, ge=1, le=500), user: dict = Depends(require("devices:read"))):
+    """Recent self-healing decisions (fixed, failed, escalated), read from the remediator (step 12)."""
+    try:
+        with urllib.request.urlopen(f"{REMEDIATOR_URL}/actions?limit={limit}", timeout=5) as resp:
+            return json.loads(resp.read())
+    except OSError as exc:
+        raise HTTPException(503, detail=f"remediator not reachable: {exc}") from exc
+
+
+@app.get("/cameras/{name}/snapshot")
+def camera_snapshot(name: str, user: dict = Depends(require("cameras:read"))):
+    """The camera's latest frame, for the "what caused this alert" evidence panel. Only inventory cameras."""
+    with open(INVENTORY_PATH, newline="") as f:
+        if name not in {row["camera"] for row in csv.DictReader(f)}:
+            raise HTTPException(404, detail="no such camera")
+    try:
+        with urllib.request.urlopen(f"{FRIGATE_URL}/api/{name}/latest.jpg?h=360", timeout=10) as resp:
+            return Response(resp.read(), media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+    except OSError as exc:
+        raise HTTPException(503, detail=f"camera image not available: {exc}") from exc
+
+
 # --- audit ----------------------------------------------------------------------------------------
 @app.get("/audit")
 def audit_log(limit: int = Query(100, ge=1, le=1000), user: dict = Depends(require("audit:read"))):
@@ -295,3 +337,8 @@ def audit_log(limit: int = Query(100, ge=1, le=1000), user: dict = Depends(requi
 def audit_verify(user: dict = Depends(require("audit:read"))):
     """Recompute the audit hash chain: proves no entry was edited or deleted."""
     return store.verify_audit()
+
+
+# --- operator portal (step 16) -------------------------------------------------------------------
+# Static page; it calls the API above with the user's token, so it can do nothing the user's role can't.
+app.mount("/portal", StaticFiles(directory=PORTAL_DIR, html=True), name="portal")

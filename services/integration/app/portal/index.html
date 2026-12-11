@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Site Security Operations - Site-in-a-Pipeline</title>
+  <link rel="stylesheet" href="portal.css">
+</head>
+<body>
+  <div id="mode-banner" class="banner" hidden></div>
+
+  <!-- Live mode: sign in first. The page can only do what the signed-in role may do; the API enforces it. -->
+  <section id="login" class="login" hidden>
+    <form id="login-form" class="login-card" autocomplete="on">
+      <h1>Site Security Operations</h1>
+      <p class="muted">Sign in to the site's operator portal.</p>
+      <label for="username">Username</label>
+      <input id="username" name="username" autocomplete="username" required>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit" class="btn primary">Sign in</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </section>
+
+  <main id="app" hidden>
+    <header class="top">
+      <div class="title">
+        <h1>Site Security Operations</h1>
+        <span class="muted">Site-in-a-Pipeline operator portal</span>
+      </div>
+      <div class="top-right">
+        <span class="chip" id="site-chip">Site: SITE01 (us-east-2)</span>
+        <label class="chip role-chip" id="role-chip">
+          <span id="user-label">Signed in</span>
+          <select id="role-select" aria-label="Switch role (demo)" hidden>
+            <option value="viewer">viewer</option>
+            <option value="operator">operator</option>
+            <option value="admin">admin</option>
+          </select>
+        </label>
+        <button class="btn" id="tour-btn" type="button">Take the tour</button>
+        <button class="btn ghost" id="logout-btn" type="button" hidden>Sign out</button>
+      </div>
+    </header>
+
+    <section class="kpis" id="kpis">
+      <div class="kpi" id="kpi-devices"><span class="kpi-label">IoT devices online</span><span class="kpi-value"><b id="k-dev">-</b> <small>/ 100</small></span><span class="kpi-note" id="k-dev-note"></span></div>
+      <div class="kpi" id="kpi-cameras"><span class="kpi-label">Cameras live</span><span class="kpi-value"><b id="k-cam">-</b> <small id="k-cam-of"></small></span><span class="kpi-note" id="k-cam-note"></span></div>
+      <div class="kpi" id="kpi-alerts"><span class="kpi-label">Open alerts</span><span class="kpi-value"><b id="k-alerts">0</b></span><span class="kpi-note" id="k-alerts-note"></span></div>
+      <div class="kpi" id="kpi-heal"><span class="kpi-label">Fixed without a human</span><span class="kpi-value"><b id="k-heal">-</b></span><span class="kpi-note" id="k-heal-note"></span></div>
+    </section>
+
+    <section class="grid two">
+      <article class="panel" id="panel-evidence">
+        <div class="panel-head"><h2>What caused this alert</h2><span class="muted">Evidence for the latest alert: what broke, what the platform saw, what it did</span></div>
+        <div id="evidence" class="evidence"></div>
+      </article>
+      <article class="panel" id="panel-heal">
+        <div class="panel-head"><h2>Self-healing</h2><span class="muted">Alerts in, automatic fixes out. Anything risky goes to a person.</span></div>
+        <ol id="heal-log" class="log"></ol>
+      </article>
+    </section>
+
+    <section class="grid two wide-left">
+      <article class="panel" id="panel-devices">
+        <div class="panel-head"><h2>Device fleet</h2><span class="muted">100 site devices over MQTT, by zone. Each dot is one device.</span></div>
+        <div id="device-legend" class="legend"></div>
+        <div id="device-grid" class="zones"></div>
+        <div id="device-detail" class="device-detail muted">Select a device to see its details.</div>
+        <div id="break-controls" class="controls" hidden>
+          <span>Break a device on purpose:</span>
+          <button class="btn" data-break="crash" type="button">Crash</button>
+          <button class="btn" data-break="hang" type="button">Power cut</button>
+          <button class="btn" data-break="silent" type="button">Frozen sensor</button>
+          <button class="btn" data-break="service" type="button">Freeze the camera server</button>
+        </div>
+        <div id="timeline" class="timeline" hidden></div>
+      </article>
+      <article class="panel" id="panel-onboard">
+        <div class="panel-head"><h2>Onboard a camera</h2><span class="muted">One request replaces the 16-step manual runbook.</span></div>
+        <form id="onboard-form" class="form">
+          <label for="cam-name">Name</label>
+          <input id="cam-name" value="parking_lot" required>
+          <label for="cam-stream">Stream address</label>
+          <input id="cam-stream" value="rtsp://mediamtx:8554/parking_lot" required>
+          <label for="cam-location">Location</label>
+          <input id="cam-location" value="Parking lot (north-west)" required>
+          <button class="btn primary" type="submit" id="onboard-btn">Onboard camera</button>
+        </form>
+        <ol id="onboard-steps" class="steps"></ol>
+        <p id="onboard-result" class="result" role="status"></p>
+      </article>
+    </section>
+
+    <section class="grid two">
+      <article class="panel" id="panel-events">
+        <div class="panel-head"><h2>Recent security events</h2><span class="muted">Camera detections, normalized and de-duplicated</span></div>
+        <table class="table"><thead><tr><th>Time (UTC)</th><th>Camera</th><th>Detected</th><th>Score</th><th>Phase</th></tr></thead><tbody id="events"></tbody></table>
+      </article>
+      <article class="panel" id="panel-audit">
+        <div class="panel-head"><h2>Audit log</h2><span class="muted">Every login, refusal and change. Hash-chained: edits are detectable.</span></div>
+        <div class="controls">
+          <button class="btn" id="verify-btn" type="button">Verify the chain</button>
+          <button class="btn" id="tamper-btn" type="button" hidden>Tamper with an entry</button>
+          <span id="verify-result" class="result"></span>
+        </div>
+        <table class="table"><thead><tr><th>#</th><th>Time (UTC)</th><th>User</th><th>Action</th><th>Result</th></tr></thead><tbody id="audit"></tbody></table>
+      </article>
+    </section>
+
+    <section class="grid two">
+      <article class="panel" id="panel-windows">
+        <div class="panel-head"><h2>Windows fleet</h2><span class="muted">Built by Terraform, hardened by PowerShell DSC, patched canary-first</span></div>
+        <table class="table"><thead><tr><th>Server</th><th>Role</th><th>Patch ring</th><th>Baseline controls</th></tr></thead><tbody id="windows"></tbody></table>
+        <p class="muted small" id="windows-note"></p>
+      </article>
+      <article class="panel" id="panel-pipeline">
+        <div class="panel-head"><h2>Delivery pipeline</h2><span class="muted">Every change tested; every deploy smoke-tested; bad releases roll back on their own</span></div>
+        <div id="pipeline" class="pipeline"></div>
+        <div class="controls" id="deploy-controls" hidden>
+          <button class="btn" data-deploy="good" type="button">Deploy a good release</button>
+          <button class="btn" data-deploy="bad" type="button">Deploy a broken release</button>
+        </div>
+        <ol id="deploy-log" class="log"></ol>
+      </article>
+    </section>
+
+    <section class="panel" id="panel-results">
+      <div class="panel-head"><h2>Measured results</h2><span class="muted">Every number comes from a benchmark run in the repository, with the raw data</span></div>
+      <table class="table"><thead><tr><th>What was measured</th><th>Result</th><th>Evidence</th></tr></thead><tbody id="results"></tbody></table>
+    </section>
+
+    <footer class="footer muted small" id="footer"></footer>
+  </main>
+
+  <div id="tour-layer" class="tour-layer" hidden>
+    <div id="tour-spot" class="tour-spot"></div>
+    <div id="tour-card" class="tour-card" role="dialog" aria-live="polite" aria-labelledby="tour-title">
+      <div class="tour-progress" id="tour-progress"></div>
+      <h3 id="tour-title"></h3>
+      <div id="tour-body"></div>
+      <p id="tour-jd" class="tour-jd"></p>
+      <div class="tour-actions">
+        <button class="btn" id="tour-try" type="button" hidden></button>
+        <span class="spacer"></span>
+        <label class="small muted auto"><input type="checkbox" id="tour-auto"> Auto-play</label>
+        <button class="btn ghost" id="tour-skip" type="button">Exit</button>
+        <button class="btn ghost" id="tour-back" type="button">Back</button>
+        <button class="btn primary" id="tour-next" type="button">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="demo/data.js"></script>
+  <script src="portal.js"></script>
+  <script src="tour.js"></script>
+</body>
+</html>
