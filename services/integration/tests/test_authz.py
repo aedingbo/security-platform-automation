@@ -23,6 +23,11 @@ def test_operator_can_onboard_but_not_read_the_audit_log():
     assert check_access(claims("operator"), "audit:read")[0] == 403
 
 
+def test_every_role_can_read_devices():
+    for role in ["viewer", "operator", "admin"]:
+        assert check_access(claims(role), "devices:read")[0] == 200, role
+
+
 def test_admin_can_do_everything_defined():
     for permission in ["events:read", "cameras:read", "cameras:onboard", "audit:read"]:
         assert check_access(claims("admin"), permission)[0] == 200, permission

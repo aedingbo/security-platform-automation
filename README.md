@@ -21,8 +21,9 @@
 - Python event integration service (MQTT, FastAPI, SQLite) that normalizes and de-duplicates camera events: 100% of 10,000 events delivered and all 1,000 duplicates dropped in 9/9 runs on AWS, 1.85 ms p95 latency. Profiling and database write-path tuning cut p95 latency 99.7% (710.7 ms to 1.85 ms) on the same workload ([investigation](benchmarks/event-latency-investigation.md)).
 - Camera onboarding API: a 16-step manual runbook replaced by 1 authenticated API call. It validates the request, adds the camera to the NVR, and confirms the camera is live, monitored and recording. On AWS it onboarded 10/10 cameras with a 50.5 s median ([API tests](benchmarks/api-tests.md)).
 - API security: short-lived signed tokens, role-based access control that denies by default, and a tamper-evident hash-chained audit log. A security test suite rejected 64/64 unauthorized requests (forged, unsigned, expired, edited tokens and wrong roles), and every refusal was audited.
+- IoT device monitoring: 100 simulated site devices (door, badge, motion, temperature sensors) over MQTT, with three layers of failure detection: Last Will, broker keepalive and an application heartbeat check. On AWS, 30 of 30 injected failures were detected: crash in 1.0 s, power or network loss in 15.1 s, and a frozen sensor in 27.5 s (medians). There were 0 false alerts over a 5-minute quiet period, and a separate alert for mass outages ([results](benchmarks/device-outage.md)).
 
-**In progress, in build order:** IoT device simulator, self-healing remediation, CI/CD with automatic rollback, operator portal, Grafana dashboards.
+**In progress, in build order:** self-healing remediation, CI/CD with automatic rollback, operator portal, Grafana dashboards.
 
 The Solution table below describes the full design. Only the items listed under "Built and measured" are complete. Rows marked "Pending" in the Results table have targets, not results.
 
@@ -70,6 +71,7 @@ A single, reproducible platform where **one pipeline run stands up an entire sit
 | Bad patch recovery (broken package installed until canary healthy again) | n/a | 58.0 s median (55.9 to 68.2 s): 39.0 s to detect, 19.5 s to roll back | n/a | Measured |
 | Camera outage alerting (camera feed stopped on purpose on the AWS security host, 10 trials) | n/a | Alerted 10/10, 84.3 s median (71.0 to 99.8 s, including a deliberate 60 s confirmation window); cleared 10/10, 14.7 s median after recovery | n/a | Measured |
 | Security event processing latency (p95, MQTT publish to stored, 10,000 events at 200/s, AWS, median of 3 runs) | 710.7 ms (SQLite out of the box) | 1.85 ms (after write-path tuning) | < 1 s | **Met; 99.7% reduction** |
+| IoT device failure detection (100 devices, 30 injected failures on AWS: 10 crash, 10 power/network loss, 10 frozen sensor) | n/a | Detected 30/30: 1.0 s crash, 15.1 s power/network loss, 27.5 s frozen sensor (medians); alerted 30/30 after a deliberate 1-minute confirmation window; 0 false alerts in a 5-minute quiet period | n/a | Measured |
 | Failed deployment recovery (auto-rollback) | TBD | TBD | ≤ 2 min | Pending |
 | Consecutive successful automated server builds (BL-01, 10 runs) | n/a | 10 / 10 | 10 / 10 | **Met** |
 | Unauthorized requests rejected (security test suite: 64 attack requests plus 5 allowed controls, AWS) | n/a | 100% (64 of 64); 5/5 controls passed; 60/60 refusals and 4/4 failed logins audited; audit chain intact | 100% | **Met** |

@@ -1,0 +1,101 @@
+device,type,zone,location,added_utc,added_by
+door-001,door_sensor,data_hall_a,Data hall A door 1,2026-12-11 00:00:00Z,initial build
+door-002,door_sensor,data_hall_b,Data hall B door 1,2026-12-11 00:00:00Z,initial build
+door-003,door_sensor,loading_dock,Loading dock door 1,2026-12-11 00:00:00Z,initial build
+door-004,door_sensor,perimeter,Perimeter door 1,2026-12-11 00:00:00Z,initial build
+door-005,door_sensor,data_hall_a,Data hall A door 2,2026-12-11 00:00:00Z,initial build
+door-006,door_sensor,data_hall_b,Data hall B door 2,2026-12-11 00:00:00Z,initial build
+door-007,door_sensor,loading_dock,Loading dock door 2,2026-12-11 00:00:00Z,initial build
+door-008,door_sensor,perimeter,Perimeter door 2,2026-12-11 00:00:00Z,initial build
+door-009,door_sensor,data_hall_a,Data hall A door 3,2026-12-11 00:00:00Z,initial build
+door-010,door_sensor,data_hall_b,Data hall B door 3,2026-12-11 00:00:00Z,initial build
+door-011,door_sensor,loading_dock,Loading dock door 3,2026-12-11 00:00:00Z,initial build
+door-012,door_sensor,perimeter,Perimeter door 3,2026-12-11 00:00:00Z,initial build
+door-013,door_sensor,data_hall_a,Data hall A door 4,2026-12-11 00:00:00Z,initial build
+door-014,door_sensor,data_hall_b,Data hall B door 4,2026-12-11 00:00:00Z,initial build
+door-015,door_sensor,loading_dock,Loading dock door 4,2026-12-11 00:00:00Z,initial build
+door-016,door_sensor,perimeter,Perimeter door 4,2026-12-11 00:00:00Z,initial build
+door-017,door_sensor,data_hall_a,Data hall A door 5,2026-12-11 00:00:00Z,initial build
+door-018,door_sensor,data_hall_b,Data hall B door 5,2026-12-11 00:00:00Z,initial build
+door-019,door_sensor,loading_dock,Loading dock door 5,2026-12-11 00:00:00Z,initial build
+door-020,door_sensor,perimeter,Perimeter door 5,2026-12-11 00:00:00Z,initial build
+door-021,door_sensor,data_hall_a,Data hall A door 6,2026-12-11 00:00:00Z,initial build
+door-022,door_sensor,data_hall_b,Data hall B door 6,2026-12-11 00:00:00Z,initial build
+door-023,door_sensor,loading_dock,Loading dock door 6,2026-12-11 00:00:00Z,initial build
+door-024,door_sensor,perimeter,Perimeter door 6,2026-12-11 00:00:00Z,initial build
+door-025,door_sensor,data_hall_a,Data hall A door 7,2026-12-11 00:00:00Z,initial build
+door-026,door_sensor,data_hall_b,Data hall B door 7,2026-12-11 00:00:00Z,initial build
+door-027,door_sensor,loading_dock,Loading dock door 7,2026-12-11 00:00:00Z,initial build
+door-028,door_sensor,perimeter,Perimeter door 7,2026-12-11 00:00:00Z,initial build
+door-029,door_sensor,data_hall_a,Data hall A door 8,2026-12-11 00:00:00Z,initial build
+door-030,door_sensor,data_hall_b,Data hall B door 8,2026-12-11 00:00:00Z,initial build
+badge-001,badge_reader,data_hall_a,Data hall A badge reader 1,2026-12-11 00:00:00Z,initial build
+badge-002,badge_reader,data_hall_b,Data hall B badge reader 1,2026-12-11 00:00:00Z,initial build
+badge-003,badge_reader,loading_dock,Loading dock badge reader 1,2026-12-11 00:00:00Z,initial build
+badge-004,badge_reader,perimeter,Perimeter badge reader 1,2026-12-11 00:00:00Z,initial build
+badge-005,badge_reader,data_hall_a,Data hall A badge reader 2,2026-12-11 00:00:00Z,initial build
+badge-006,badge_reader,data_hall_b,Data hall B badge reader 2,2026-12-11 00:00:00Z,initial build
+badge-007,badge_reader,loading_dock,Loading dock badge reader 2,2026-12-11 00:00:00Z,initial build
+badge-008,badge_reader,perimeter,Perimeter badge reader 2,2026-12-11 00:00:00Z,initial build
+badge-009,badge_reader,data_hall_a,Data hall A badge reader 3,2026-12-11 00:00:00Z,initial build
+badge-010,badge_reader,data_hall_b,Data hall B badge reader 3,2026-12-11 00:00:00Z,initial build
+badge-011,badge_reader,loading_dock,Loading dock badge reader 3,2026-12-11 00:00:00Z,initial build
+badge-012,badge_reader,perimeter,Perimeter badge reader 3,2026-12-11 00:00:00Z,initial build
+badge-013,badge_reader,data_hall_a,Data hall A badge reader 4,2026-12-11 00:00:00Z,initial build
+badge-014,badge_reader,data_hall_b,Data hall B badge reader 4,2026-12-11 00:00:00Z,initial build
+badge-015,badge_reader,loading_dock,Loading dock badge reader 4,2026-12-11 00:00:00Z,initial build
+badge-016,badge_reader,perimeter,Perimeter badge reader 4,2026-12-11 00:00:00Z,initial build
+badge-017,badge_reader,data_hall_a,Data hall A badge reader 5,2026-12-11 00:00:00Z,initial build
+badge-018,badge_reader,data_hall_b,Data hall B badge reader 5,2026-12-11 00:00:00Z,initial build
+badge-019,badge_reader,loading_dock,Loading dock badge reader 5,2026-12-11 00:00:00Z,initial build
+badge-020,badge_reader,perimeter,Perimeter badge reader 5,2026-12-11 00:00:00Z,initial build
+motion-001,motion_sensor,data_hall_a,Data hall A motion sensor 1,2026-12-11 00:00:00Z,initial build
+motion-002,motion_sensor,data_hall_b,Data hall B motion sensor 1,2026-12-11 00:00:00Z,initial build
+motion-003,motion_sensor,loading_dock,Loading dock motion sensor 1,2026-12-11 00:00:00Z,initial build
+motion-004,motion_sensor,perimeter,Perimeter motion sensor 1,2026-12-11 00:00:00Z,initial build
+motion-005,motion_sensor,data_hall_a,Data hall A motion sensor 2,2026-12-11 00:00:00Z,initial build
+motion-006,motion_sensor,data_hall_b,Data hall B motion sensor 2,2026-12-11 00:00:00Z,initial build
+motion-007,motion_sensor,loading_dock,Loading dock motion sensor 2,2026-12-11 00:00:00Z,initial build
+motion-008,motion_sensor,perimeter,Perimeter motion sensor 2,2026-12-11 00:00:00Z,initial build
+motion-009,motion_sensor,data_hall_a,Data hall A motion sensor 3,2026-12-11 00:00:00Z,initial build
+motion-010,motion_sensor,data_hall_b,Data hall B motion sensor 3,2026-12-11 00:00:00Z,initial build
+motion-011,motion_sensor,loading_dock,Loading dock motion sensor 3,2026-12-11 00:00:00Z,initial build
+motion-012,motion_sensor,perimeter,Perimeter motion sensor 3,2026-12-11 00:00:00Z,initial build
+motion-013,motion_sensor,data_hall_a,Data hall A motion sensor 4,2026-12-11 00:00:00Z,initial build
+motion-014,motion_sensor,data_hall_b,Data hall B motion sensor 4,2026-12-11 00:00:00Z,initial build
+motion-015,motion_sensor,loading_dock,Loading dock motion sensor 4,2026-12-11 00:00:00Z,initial build
+motion-016,motion_sensor,perimeter,Perimeter motion sensor 4,2026-12-11 00:00:00Z,initial build
+motion-017,motion_sensor,data_hall_a,Data hall A motion sensor 5,2026-12-11 00:00:00Z,initial build
+motion-018,motion_sensor,data_hall_b,Data hall B motion sensor 5,2026-12-11 00:00:00Z,initial build
+motion-019,motion_sensor,loading_dock,Loading dock motion sensor 5,2026-12-11 00:00:00Z,initial build
+motion-020,motion_sensor,perimeter,Perimeter motion sensor 5,2026-12-11 00:00:00Z,initial build
+motion-021,motion_sensor,data_hall_a,Data hall A motion sensor 6,2026-12-11 00:00:00Z,initial build
+motion-022,motion_sensor,data_hall_b,Data hall B motion sensor 6,2026-12-11 00:00:00Z,initial build
+motion-023,motion_sensor,loading_dock,Loading dock motion sensor 6,2026-12-11 00:00:00Z,initial build
+motion-024,motion_sensor,perimeter,Perimeter motion sensor 6,2026-12-11 00:00:00Z,initial build
+motion-025,motion_sensor,data_hall_a,Data hall A motion sensor 7,2026-12-11 00:00:00Z,initial build
+motion-026,motion_sensor,data_hall_b,Data hall B motion sensor 7,2026-12-11 00:00:00Z,initial build
+motion-027,motion_sensor,loading_dock,Loading dock motion sensor 7,2026-12-11 00:00:00Z,initial build
+motion-028,motion_sensor,perimeter,Perimeter motion sensor 7,2026-12-11 00:00:00Z,initial build
+motion-029,motion_sensor,data_hall_a,Data hall A motion sensor 8,2026-12-11 00:00:00Z,initial build
+motion-030,motion_sensor,data_hall_b,Data hall B motion sensor 8,2026-12-11 00:00:00Z,initial build
+temp-001,temperature_sensor,data_hall_a,Data hall A temperature sensor 1,2026-12-11 00:00:00Z,initial build
+temp-002,temperature_sensor,data_hall_b,Data hall B temperature sensor 1,2026-12-11 00:00:00Z,initial build
+temp-003,temperature_sensor,loading_dock,Loading dock temperature sensor 1,2026-12-11 00:00:00Z,initial build
+temp-004,temperature_sensor,perimeter,Perimeter temperature sensor 1,2026-12-11 00:00:00Z,initial build
+temp-005,temperature_sensor,data_hall_a,Data hall A temperature sensor 2,2026-12-11 00:00:00Z,initial build
+temp-006,temperature_sensor,data_hall_b,Data hall B temperature sensor 2,2026-12-11 00:00:00Z,initial build
+temp-007,temperature_sensor,loading_dock,Loading dock temperature sensor 2,2026-12-11 00:00:00Z,initial build
+temp-008,temperature_sensor,perimeter,Perimeter temperature sensor 2,2026-12-11 00:00:00Z,initial build
+temp-009,temperature_sensor,data_hall_a,Data hall A temperature sensor 3,2026-12-11 00:00:00Z,initial build
+temp-010,temperature_sensor,data_hall_b,Data hall B temperature sensor 3,2026-12-11 00:00:00Z,initial build
+temp-011,temperature_sensor,loading_dock,Loading dock temperature sensor 3,2026-12-11 00:00:00Z,initial build
+temp-012,temperature_sensor,perimeter,Perimeter temperature sensor 3,2026-12-11 00:00:00Z,initial build
+temp-013,temperature_sensor,data_hall_a,Data hall A temperature sensor 4,2026-12-11 00:00:00Z,initial build
+temp-014,temperature_sensor,data_hall_b,Data hall B temperature sensor 4,2026-12-11 00:00:00Z,initial build
+temp-015,temperature_sensor,loading_dock,Loading dock temperature sensor 4,2026-12-11 00:00:00Z,initial build
+temp-016,temperature_sensor,perimeter,Perimeter temperature sensor 4,2026-12-11 00:00:00Z,initial build
+temp-017,temperature_sensor,data_hall_a,Data hall A temperature sensor 5,2026-12-11 00:00:00Z,initial build
+temp-018,temperature_sensor,data_hall_b,Data hall B temperature sensor 5,2026-12-11 00:00:00Z,initial build
+temp-019,temperature_sensor,loading_dock,Loading dock temperature sensor 5,2026-12-11 00:00:00Z,initial build
+temp-020,temperature_sensor,perimeter,Perimeter temperature sensor 5,2026-12-11 00:00:00Z,initial build

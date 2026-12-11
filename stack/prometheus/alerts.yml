@@ -1,4 +1,4 @@
-# Alert rules: when Prometheus should raise an alert. Hand-written (step 7).
+# Alert rules: when Prometheus should raise an alert. Hand-written (step 7); device rules added in step 11.
 groups:
   - name: site-security
     rules:
@@ -6,7 +6,7 @@ groups:
         expr: frigate_camera_fps == 0
         for: 1m
         labels:
-          serverity: critical
+          severity: critical
         annotations:
           summary: "Camera {{ $labels.camera_name }} is offline (no video for 1 minute)"
 
@@ -14,14 +14,30 @@ groups:
         expr: up == 0
         for: 1m
         labels:
-          serverity: critical
+          severity: critical
         annotations:
           summary: "{{ $labels.job }} is not responding"
 
       - alert: DiskAlmostFull
-        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_avail_bytes{mountpoint="/"} < 0.10
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.10
         for: 5m
         labels:
-          serverity: warning
+          severity: warning
         annotations:
           summary: "Less than 10% disk space left on Linux host"
+
+      - alert: DeviceOffline
+        expr: integration_device_up == 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Device {{ $labels.device }} ({{ $labels.type }}, {{ $labels.zone }}) is offline or silent"
+
+      - alert: ManyDevicesOffline
+        expr: count(integration_device_up == 0) / count(integration_device_up) > 0.10
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "More than 10% of site devices are down at once: check the network or power, not the devices"

@@ -4,7 +4,9 @@
 #   footage-prep  -> cuts the source clip into two "camera" videos (runs once, then exits)
 #   mediamtx      -> plays them as live RTSP camera streams (virtual cameras)
 #   frigate       -> records/detects people, publishes events to MQTT
-#   mosquitto     -> MQTT message broker (security events)
+#   mosquitto     -> MQTT message broker (security events, device status)
+#   integration   -> integration service: events, camera onboarding, device registry, login, audit log
+#   iot-simulator -> the site's 100 IoT devices (step 11)
 #   prometheus    -> collects metrics from everything; alertmanager raises alerts; grafana shows them
 #
 # Security: every web UI is published on 127.0.0.1 only (this machine). In AWS the host has zero
@@ -67,6 +69,7 @@ services:
       PROMETHEUS_URL: http://prometheus:9090
       INVENTORY_PATH: /inventory/cameras.csv
       ALLOWED_STREAM_HOSTS: mediamtx          # camera streams may only point here (blocks SSRF)
+      DEVICE_INVENTORY_PATH: /inventory/devices.csv   # step 11: the devices that should exist
       # Login: token signing key and the 3 lab account passwords, from stack/.env (never in code).
       # The service refuses to start if any is missing or too short.
       AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:?Set AUTH_JWT_SECRET in stack/.env}
@@ -78,6 +81,19 @@ services:
       - ./inventory:/inventory                # the site's camera inventory (onboarding appends to it)
     ports:
       - "127.0.0.1:8000:8000"   # REST API (auth is added in part C): localhost only
+    depends_on:
+      - mosquitto
+    restart: unless-stopped
+
+  iot-simulator:                 # step 11: the site's 100 devices (door, badge, motion, temperature) over MQTT
+    build: ../services/iot-simulator
+    environment:
+      MQTT_HOST: mosquitto
+      DEVICE_INVENTORY_PATH: /inventory/devices.csv
+    volumes:
+      - ./inventory/devices.csv:/inventory/devices.csv:ro
+    # No published port: its control API (break or restart a device on purpose) is reachable only
+    # inside the stack's network, by the benchmark and by step 12's self-healing.
     depends_on:
       - mosquitto
     restart: unless-stopped

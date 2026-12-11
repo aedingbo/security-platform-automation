@@ -1,29 +1,33 @@
 """Integration service entry point.
 
 Flow:  Frigate -> MQTT topic frigate/events -> on_message() -> normalize() -> Deduplicator -> SQLite
-API:   POST /token (login), GET /events, GET /cameras, POST /cameras (onboard), GET /audit, GET /audit/verify
+       Devices -> MQTT site/devices/<id>/status|telemetry -> DeviceRegistry -> device_state() (step 11)
+API:   POST /token (login), GET /events, GET /cameras, POST /cameras (onboard), GET /devices,
+       GET /devices/changes, GET /audit, GET /audit/verify
        GET /health and GET /metrics/ (Prometheus) stay open: they reveal no site data.
 
-Hand-written parts: normalize() and Deduplicator (events.py), validate_camera() (validation.py) and
-check_access() (authz.py). This file is the plumbing around them.
+Hand-written parts: normalize() and Deduplicator (events.py), validate_camera() (validation.py),
+check_access() (authz.py) and device_state() (devices.py). This file is the plumbing around them.
 """
 import csv
 import json
 import logging
 import os
+import threading
 import time
 from contextlib import asynccontextmanager
 
 import paho.mqtt.client as mqtt
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from prometheus_client import Counter, Histogram, make_asgi_app
+from prometheus_client import Counter, Gauge, Histogram, make_asgi_app
 from pydantic import BaseModel
 
 from .auth import Auth
 from .authz import check_access
 from .events import Deduplicator, normalize
 from .onboarding import Onboarder, OnboardingError
+from .registry import DeviceRegistry
 from .store import EventStore
 from .validation import validate_camera
 
@@ -38,6 +42,8 @@ INVENTORY_PATH = os.getenv("INVENTORY_PATH", "/inventory/cameras.csv")
 # Hosts a camera stream may point at. Anything else is refused, so the API can't be used to make the
 # platform connect to arbitrary machines on the network (SSRF).
 ALLOWED_STREAM_HOSTS = set(os.getenv("ALLOWED_STREAM_HOSTS", "mediamtx").split(","))
+DEVICE_INVENTORY_PATH = os.getenv("DEVICE_INVENTORY_PATH", "/inventory/devices.csv")
+DEVICE_TOPICS = ["site/devices/+/status", "site/devices/+/telemetry"]
 
 log = logging.getLogger("integration")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -72,6 +78,35 @@ ONBOARD_SECONDS = Histogram(
     buckets=(10, 20, 30, 45, 60, 90, 120, 180, 300),
 )
 
+# Devices (step 11). One series per device (100) for the per-device alert, plus totals per state.
+DEVICE_UP = Gauge("integration_device_up", "1 if the device is online, 0 if offline or silent",
+                  ["device", "type", "zone"])
+DEVICES = Gauge("integration_devices", "Devices in each state", ["state"])
+DEVICE_CHANGES = Counter("integration_device_state_changes_total", "Device state changes", ["state"])
+DEVICE_UNKNOWN = Counter("integration_device_messages_unknown_total",
+                         "Messages from devices that are not in the inventory (ignored)")
+
+
+def on_device_change(device_id: str, d: dict, old: str, new: str) -> None:
+    DEVICE_UP.labels(device=device_id, type=d["type"], zone=d["zone"]).set(1 if new == "online" else 0)
+    DEVICE_CHANGES.labels(state=new).inc()
+    store.record_device_change(device_id, old, new, d["reason"] if new == "offline" else "")
+    if old != "unknown":
+        log.info("device %s: %s -> %s %s", device_id, old, new, d["reason"] if new == "offline" else "")
+
+
+registry = DeviceRegistry(DEVICE_INVENTORY_PATH, on_change=on_device_change)
+
+
+def device_sweep_loop() -> None:
+    while True:
+        time.sleep(1)
+        before = registry.unknown_messages
+        registry.sweep()
+        for state, n in registry.counts().items():
+            DEVICES.labels(state=state).set(n)
+        DEVICE_UNKNOWN.inc(registry.unknown_messages - before)
+
 
 def handle(payload: bytes) -> None:
     """Process one MQTT message. Separate from the MQTT callback so it can be tested without a broker."""
@@ -97,12 +132,17 @@ def handle(payload: bytes) -> None:
 
 
 def on_connect(client, userdata, flags, reason_code, properties):
-    log.info("connected to MQTT %s:%s (%s), subscribing to %s", MQTT_HOST, MQTT_PORT, reason_code, MQTT_TOPIC)
-    client.subscribe(MQTT_TOPIC, qos=1)  # subscribe here so it is renewed after every reconnect
+    log.info("connected to MQTT %s:%s (%s), subscribing to %s and device topics",
+             MQTT_HOST, MQTT_PORT, reason_code, MQTT_TOPIC)
+    # Subscribe here so it is renewed after every reconnect.
+    client.subscribe([(MQTT_TOPIC, 1)] + [(t, 1) for t in DEVICE_TOPICS])
 
 
 def on_message(client, userdata, msg):
-    handle(msg.payload)
+    if msg.topic.startswith("site/devices/"):
+        registry.handle(msg.topic, msg.payload)
+    else:
+        handle(msg.payload)
 
 
 @asynccontextmanager
@@ -113,6 +153,7 @@ async def lifespan(app: FastAPI):
     client.reconnect_delay_set(min_delay=1, max_delay=30)  # retry with backoff if the broker restarts
     client.connect_async(MQTT_HOST, MQTT_PORT)
     client.loop_start()  # MQTT runs on its own background thread
+    threading.Thread(target=device_sweep_loop, daemon=True).start()
     yield
     client.loop_stop()
     client.disconnect()
@@ -227,6 +268,21 @@ def onboard_camera(req: CameraRequest, request: Request, user: dict = Depends(re
     audit("onboarded", f"{result['total_seconds']} s")
     log.info("onboarded %s in %.1f s by %s", req.name, result["total_seconds"], user["sub"])
     return result
+
+
+# --- devices (step 11) ---------------------------------------------------------------------------
+@app.get("/devices")
+def devices(state: str | None = Query(None, pattern="^(online|offline|silent|unknown)$"),
+            user: dict = Depends(require("devices:read"))):
+    """Every site device and its current state (online, offline or silent)."""
+    return registry.snapshot(state)
+
+
+@app.get("/devices/changes")
+def device_changes(limit: int = Query(100, ge=1, le=1000), device: str | None = None,
+                   user: dict = Depends(require("devices:read"))):
+    """Recent device state changes, newest first."""
+    return store.recent_device_changes(limit, device)
 
 
 # --- audit ----------------------------------------------------------------------------------------

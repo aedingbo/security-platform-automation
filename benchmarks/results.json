@@ -125,6 +125,21 @@
       "source": "benchmarks/automated/results/security-tests-aws.csv (per-request: results/raw/security-test-aws-20261211-121943.csv)",
       "target_met": true,
       "note": "Role permission table and access check (authz.py) hand-written; token handling, audit log and test suite generated."
+    },
+    {
+      "id": "iot_device_failure_detection",
+      "scope": "100 simulated site devices over MQTT on the AWS security host (m7i.large). 5-minute quiet period, then 10 trials each breaking 3 devices at once (crash, hang = power/network loss, silent = connected but heartbeats stopped), then one mass outage of 15 devices. Run 20261211-132346.",
+      "quiet_period": { "seconds": 300, "lowest_online": "100 of 100", "false_alerts": 0 },
+      "detect_s": {
+        "crash": { "detected": "10 of 10", "median": 1.03, "min": 0.72, "max": 1.64 },
+        "hang": { "detected": "10 of 10", "median": 15.06, "min": 10.02, "max": 17.1 },
+        "silent": { "detected": "10 of 10", "median": 27.52, "min": 22.88, "max": 31.52 }
+      },
+      "alert_s_median": { "crash": 74.68, "hang": 89.71, "silent": 104.72 },
+      "alerts_cleared": "30 of 30",
+      "mass_outage_alert_s": 81.2,
+      "source": "benchmarks/automated/results/device-outage-aws.csv (raw: results/raw/device-outage-aws-20261211-132346.log)",
+      "note": "Alert time includes each rule's deliberate 'for: 1m' window plus up to 15 s scrape and 15 s rule evaluation. Recovery time is not reported: the restart is simulated and mostly measures the simulator's 1 s power-cycle pause; real recovery is measured in step 12. device_state() and the alert rules hand-written; simulator, registry and harness generated."
     }
   ],
   "pending": [

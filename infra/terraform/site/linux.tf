@@ -16,18 +16,18 @@ locals {
     if !startswith(f, ".") && !endswith(f, ".webm") && !endswith(f, ".mp4") && !endswith(f, ".part")
   ]
 
-  # The integration service (step 10). docker-compose.yml builds it from ../services/integration,
-  # so its source must sit next to the stack on the host.
-  service_dir = "${path.module}/../../../services/integration"
+  # The services docker-compose.yml builds from ../services/<name> (integration service in step 10,
+  # IoT simulator in step 11), so their source must sit next to the stack on the host.
+  services_dir = "${path.module}/../../../services"
   service_files = [
-    for f in fileset(local.service_dir, "**") : f
+    for f in fileset(local.services_dir, "**") : f
     if !strcontains(f, "__pycache__") && !strcontains(f, ".pytest_cache")
   ]
 
   # Every file the host needs, keyed by where it goes in the bucket (under site/).
   site_files = merge(
     { for f in local.stack_files : "site/stack/${f}" => "${local.stack_dir}/${f}" },
-    { for f in local.service_files : "site/services/integration/${f}" => "${local.service_dir}/${f}" },
+    { for f in local.service_files : "site/services/${f}" => "${local.services_dir}/${f}" },
   )
 
   # cloud-init: the first-boot instructions for Ubuntu. Built with yamlencode so indentation can't break it.

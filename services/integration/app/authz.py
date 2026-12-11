@@ -2,9 +2,9 @@
 
 # Each role lists exactly what it may do. Anything not listed is refused.
 ROLE_PERMISSIONS = {
-    "viewer": {"events:read", "cameras:read"},
-    "operator": {"events:read", "cameras:read", "cameras:onboard"},
-    "admin": {"events:read", "cameras:read", "cameras:onboard", "audit:read"},
+    "viewer": {"events:read", "cameras:read", "devices:read"},
+    "operator": {"events:read", "cameras:read", "cameras:onboard", "devices:read"},
+    "admin": {"events:read", "cameras:read", "cameras:onboard", "audit:read", "devices:read"},
 }
 
 

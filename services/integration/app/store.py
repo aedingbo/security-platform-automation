@@ -45,6 +45,19 @@ CREATE TABLE IF NOT EXISTS audit (
 )
 """
 AUDIT_COLUMNS = ["time_utc", "user", "role", "action", "target", "result", "detail", "client"]
+
+# Every device state change (step 11): the history behind availability and recovery-time figures.
+DEVICE_CHANGES_SCHEMA = """
+CREATE TABLE IF NOT EXISTS device_changes (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    time_utc    TEXT NOT NULL,
+    device      TEXT NOT NULL,
+    old_state   TEXT NOT NULL,
+    new_state   TEXT NOT NULL,
+    reason      TEXT NOT NULL
+)
+"""
+DEVICE_CHANGE_COLUMNS = ["time_utc", "device", "old_state", "new_state", "reason"]
 GENESIS_HASH = "0" * 64   # the "previous hash" of the very first entry
 
 
@@ -83,6 +96,7 @@ class EventStore:
                 self._db.execute(f"PRAGMA wal_autocheckpoint={0 if mode == 'wal-bg' else 1000}")
             self._db.execute(SCHEMA)
             self._db.execute(AUDIT_SCHEMA)
+            self._db.execute(DEVICE_CHANGES_SCHEMA)
             self._db.commit()
         log.info("event store ready: %s (mode %s)", path, mode)
         if mode == "wal-bg":
@@ -155,6 +169,26 @@ class EventStore:
                 return {"intact": False, "entries": len(rows), "first_bad_id": entry_id}
             expected_prev = entry_hash
         return {"intact": True, "entries": len(rows)}
+
+    # --- device state changes (step 11) -------------------------------------------------------------
+    def record_device_change(self, device: str, old_state: str, new_state: str, reason: str = "") -> None:
+        values = [datetime.now(timezone.utc).isoformat(), device, old_state, new_state, reason]
+        with self._lock:
+            self._db.execute(
+                f"INSERT INTO device_changes ({','.join(DEVICE_CHANGE_COLUMNS)}) VALUES (?, ?, ?, ?, ?)", values)
+            self._db.commit()
+
+    def recent_device_changes(self, limit: int = 100, device: str | None = None) -> list[dict]:
+        sql = f"SELECT {','.join(DEVICE_CHANGE_COLUMNS)} FROM device_changes"
+        params: list = []
+        if device:
+            sql += " WHERE device = ?"
+            params.append(device)
+        sql += " ORDER BY id DESC LIMIT ?"
+        params.append(limit)
+        with self._lock:
+            rows = self._db.execute(sql, params).fetchall()
+        return [dict(zip(DEVICE_CHANGE_COLUMNS, r)) for r in rows]
 
     def recent(self, limit: int = 50, camera: str | None = None) -> list[dict]:
         sql = f"SELECT {','.join(COLUMNS)} FROM events"
