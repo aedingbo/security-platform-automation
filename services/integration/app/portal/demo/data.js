@@ -2287,7 +2287,26 @@ window.DEMO_DATA = {
     "alert": 104.72
    }
   },
-  "selfHealing": null,
+  "selfHealing": {
+   "device": {
+    "crash": {
+     "alert": 73.99,
+     "recovered": 80.02
+    },
+    "hang": {
+     "alert": 88.94,
+     "recovered": 95.04
+    },
+    "silent": {
+     "alert": 104.03,
+     "recovered": 110.0
+    }
+   },
+   "service": {
+    "alert": 89.66,
+    "recovered": 94.27
+   }
+  },
   "onboarding": {
    "median_s": 50.5,
    "steps": {
@@ -2300,7 +2319,61 @@ window.DEMO_DATA = {
    }
   }
  },
- "deploys": null,
+ "deploys": {
+  "deploy_s_median": 4.0,
+  "bad_live_s_median": 3.51,
+  "smoke_failure": "events not readable",
+  "recent": [
+   {
+    "version": "dafa652c052c",
+    "ref": "main",
+    "result": "deployed",
+    "deploy_s": "4.08",
+    "bad_version_live_s": null,
+    "smoke_failure": ""
+   },
+   {
+    "version": "599c53dbd849",
+    "ref": "demo/broken-release",
+    "result": "rolled_back",
+    "deploy_s": "6.58",
+    "bad_version_live_s": "3.51",
+    "smoke_failure": "events not readable"
+   },
+   {
+    "version": "dafa652c052c",
+    "ref": "main",
+    "result": "deployed",
+    "deploy_s": "4.00",
+    "bad_version_live_s": null,
+    "smoke_failure": ""
+   },
+   {
+    "version": "599c53dbd849",
+    "ref": "demo/broken-release",
+    "result": "rolled_back",
+    "deploy_s": "6.34",
+    "bad_version_live_s": "3.69",
+    "smoke_failure": "events not readable"
+   },
+   {
+    "version": "dafa652c052c",
+    "ref": "main",
+    "result": "deployed",
+    "deploy_s": "3.90",
+    "bad_version_live_s": null,
+    "smoke_failure": ""
+   },
+   {
+    "version": "599c53dbd849",
+    "ref": "demo/broken-release",
+    "result": "rolled_back",
+    "deploy_s": "7.59",
+    "bad_version_live_s": "3.63",
+    "smoke_failure": "events not readable"
+   }
+  ]
+ },
  "windows": {
   "controls": 10,
   "servers": [
@@ -2357,6 +2430,16 @@ window.DEMO_DATA = {
    "what": "IoT device failures detected (30 injected)",
    "result": "30/30: crash 1.0 s, power cut 15.1 s, frozen sensor 27.5 s; 0 false alerts",
    "evidence": "benchmarks/automated/results/device-outage-aws.csv"
+  },
+  {
+   "what": "Incidents fixed without a human (38 injected)",
+   "result": "38 of 38 fixed without a human; healthy again in a median of 95.0 s (devices) and 95.6 s (services)",
+   "evidence": "benchmarks/automated/results/self-healing-aws.csv"
+  },
+  {
+   "what": "Failed deployment recovery (automatic rollback)",
+   "result": "5 of 5 broken releases caught and rolled back automatically; bad version live 3.5 s median; whole pipeline 50 s median",
+   "evidence": "benchmarks/automated/results/deploy-rollback-aws.csv"
   }
  ]
 };

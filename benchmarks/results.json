@@ -140,11 +140,38 @@
       "mass_outage_alert_s": 81.2,
       "source": "benchmarks/automated/results/device-outage-aws.csv (raw: results/raw/device-outage-aws-20261211-132346.log)",
       "note": "Alert time includes each rule's deliberate 'for: 1m' window plus up to 15 s scrape and 15 s rule evaluation. Recovery time is not reported: the restart is simulated and mostly measures the simulator's 1 s power-cycle pause; real recovery is measured in step 12. device_state() and the alert rules hand-written; simulator, registry and harness generated."
+    },
+    {
+      "id": "self_healing",
+      "scope": "AWS security host (m7i.large). 10 trials each breaking 3 simulated devices at once (crash, hang, silent) and 8 trials freezing one service with docker pause (mediamtx, integration, mosquitto-exporter, frigate, twice each). Run 20261211-150341.",
+      "incidents": 38,
+      "fixed_automatically": 38,
+      "human_interventions": 0,
+      "summary": "38 of 38 fixed without a human; healthy again in a median of 95.0 s (devices) and 95.6 s (services)",
+      "device_recovery_s": { "median": 95.0, "min": 79.63, "max": 114.47, "by_failure_median": { "crash": 80.02, "hang": 95.04, "silent": 110.0 } },
+      "service_recovery_s": { "median": 95.6, "min": 92.74, "max": 109.39 },
+      "fix_after_alert_s_median": { "device": 6.1, "service": 4.7 },
+      "escalated": "1 CameraOffline alert, left for a person by design",
+      "source": "benchmarks/automated/results/self-healing-aws.csv (raw: results/raw/self-healing-actions-aws-20261211-150341.jsonl)",
+      "note": "Recovery time runs from injection to healthy and is mostly detection plus the alert rule's deliberate 'for: 1m' window. No manual baseline (BL-03 skipped by decision), so no percentage claim. Playbook, guard and harness generated, reviewed and run by me."
+    },
+    {
+      "id": "failed_deployment_recovery",
+      "scope": "5 pairs through the real GitHub Actions deploy workflow (OIDC, S3, Systems Manager, deploy.sh smoke test): main, then demo/broken-release (a column-name typo that breaks GET /events and passes the unit tests). AWS security host, 2026-12-11.",
+      "good_deployed": "5 of 5",
+      "bad_rolled_back": "5 of 5",
+      "rollback_failed": 0,
+      "summary": "5 of 5 broken releases caught and rolled back automatically; bad version live 3.5 s median; whole pipeline 50 s median",
+      "bad_version_live_s": { "median": 3.51, "min": 3.42, "max": 3.69 },
+      "deploy_start_to_rolled_back_s": { "median": 6.6, "min": 6.34, "max": 7.59 },
+      "pipeline_to_rolled_back_s": { "median": 50, "min": 46, "max": 55 },
+      "good_deploy_s": { "median": 4.0, "min": 3.9, "max": 6.77 },
+      "target": "2 min or less",
+      "source": "benchmarks/automated/results/deploy-rollback-aws.csv (raw: results/raw/deploy-log-aws-20261211.csv, written by deploy.sh)",
+      "note": "Pipeline time is from GitHub Actions run timestamps. Workflow, deploy script and harness generated, reviewed and run by me."
     }
   ],
   "pending": [
-    "manual admin steps for a full site deploy (BL-04)",
-    "automated recovery time and incidents resolved without a human (step 12; reported as absolute figures, BL-03 manual baseline skipped by decision 2026-12-11)",
-    "failed deployment recovery time"
+    "manual admin steps for a full site deploy (BL-04; future work)"
   ]
 }

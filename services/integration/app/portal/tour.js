@@ -18,7 +18,7 @@
              <li>it gives the security team a portal like this one</li></ul>
              <p>This page is an <b>interactive replay</b>. It starts from data recorded from the real lab and replays incidents
              with the timings measured in the benchmarks. About 3 minutes; press <b>Next</b> or the right arrow key.</p>` },
-    { target: "site-chip", title: "One site = one pipeline run",
+    { target: "site-chip", title: "One site = one Terraform run",
       body: `<p>Everything behind this page was created by Terraform in one run:</p>
              <ul><li>a private network</li><li>3 hardened Windows servers</li>
              <li>a Linux security host with no inbound ports (operators reach it through AWS Systems Manager)</li></ul>
@@ -48,7 +48,8 @@
              <p>Some things are <b>never</b> auto-fixed:</p>
              <ul><li>A dark camera may be someone tampering with it, so it goes to a person with the evidence.</li>
              <li>Many devices failing at once is a network or power fault.</li></ul>
-             <p>It also gives up after 3 fixes in 30 minutes, because a fix that keeps being needed is hiding a real problem.</p>`,
+             <p>It also gives up after 3 fixes in 30 minutes, because a fix that keeps being needed is hiding a real problem.</p>
+             <p>On AWS, 38 of 38 injected device and service failures were fixed with no person involved, healthy again in about 95 s.</p>`,
       jd: "Automated remediation; less manual on-call work" },
     { target: "panel-evidence", title: "What caused this alert",
       body: `<p>Instead of only "camera offline", the alert comes with its evidence: the last frame before the feed went
@@ -96,7 +97,8 @@
              <li>builds the new version next to the old one</li>
              <li>smoke-tests what the service does</li>
              <li>switches back automatically if the smoke test fails</li></ul>
-             <p>Press the button to ship a release with a bug the unit tests missed.</p>`,
+             <p>On AWS, a release with a bug the unit tests missed was caught and rolled back in 5 of 5 runs, live for only 3.5 s.
+             Press the button to replay one.</p>`,
       try: { label: "Deploy a broken release", run: () => P.deploy("bad") },
       jd: "CI/CD with rollback for infrastructure" },
     { target: "panel-results", title: "Every number has a source",

@@ -28,9 +28,12 @@ variable "aws_profile" {
 }
 
 variable "github_repository" {
-  description = "owner/name of the repository allowed to deploy"
+  # GitHub's immutable subject format: owner@owner_id/name@repo_id. The numeric IDs never change, so a
+  # renamed or re-registered account or repo with the same name cannot reuse this trust.
+  # Check the current prefix with: gh api repos/OWNER/REPO/actions/oidc/customization/sub
+  description = "Repository allowed to deploy, as it appears in the OIDC token's sub claim"
   type        = string
-  default     = "aedingbo/security-platform-automation"
+  default     = "aedingbo@55339855/security-platform-automation@1480379598"
 }
 
 provider "aws" {

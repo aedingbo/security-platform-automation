@@ -54,7 +54,13 @@ $runs = @()
 for ($p = 1; $p -le $Pairs; $p++) {
     foreach ($ref in "main", "demo/broken-release") {
         $before = (gh run list --repo $repo --workflow deploy.yml --limit 1 --json databaseId | ConvertFrom-Json).databaseId
-        gh workflow run deploy.yml --repo $repo -f "ref=$ref" | Out-Null
+        # GitHub's dispatch API sometimes answers HTTP 500; retry a few times before giving up.
+        for ($try = 1; $try -le 4; $try++) {
+            gh workflow run deploy.yml --repo $repo -f "ref=$ref" 2>&1 | Out-Null
+            if ($LASTEXITCODE -eq 0) { break }
+            if ($try -eq 4) { throw "Could not start the deploy workflow for $ref after 4 tries." }
+            Start-Sleep -Seconds (10 * $try)
+        }
         do { Start-Sleep -Seconds 4; $id = (gh run list --repo $repo --workflow deploy.yml --limit 1 --json databaseId | ConvertFrom-Json).databaseId } while ($id -eq $before)
         gh run watch $id --repo $repo --exit-status --interval 10 *> $null
         $conclusion = (gh run view $id --repo $repo --json conclusion | ConvertFrom-Json).conclusion

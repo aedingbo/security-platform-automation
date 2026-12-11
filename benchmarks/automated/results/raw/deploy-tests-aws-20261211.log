@@ -1,0 +1,10 @@
+  pair 1 main                 run 48882442210: success
+  pair 1 demo/broken-release  run 48882622165: failure
+  pair 2 main                 run 48882769818: success
+  pair 2 demo/broken-release  run 48882912326: failure
+  pair 3 main                 run 48883088836: success
+  pair 3 demo/broken-release  run 48883272042: failure
+  pair 4 main                 run 48883449075: success
+  pair 4 demo/broken-release  run 48883601598: failure
+  pair 5 main                 run 48883778727: success
+could not create workflow dispatch event: HTTP 500 (https://api.github.com/repos/aedingbo/security-platform-automation/actions/workflows/450374348/dispatches)

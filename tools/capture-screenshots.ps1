@@ -4,10 +4,11 @@ No extra installs: PowerShell's own WebSocket client talks to Chrome.
 
   .\tools\capture-screenshots.ps1                  # portal demo + Grafana from the running local stack
   .\tools\capture-screenshots.ps1 -Only portal
+  .\tools\capture-screenshots.ps1 -Only portal -PortalUrl https://aedingbo.github.io/security-platform-automation/
 
 Grafana is signed in with the admin password from stack/.env, sent as a header; it is never printed.
 #>
-param([string]$Only = "", [string]$OutDir = "")
+param([string]$Only = "", [string]$OutDir = "", [string]$PortalUrl = "http://127.0.0.1:8000/portal/?demo")
 $ErrorActionPreference = "Stop"
 $root = Resolve-Path "$PSScriptRoot\.."
 if (-not $OutDir) { $OutDir = Join-Path $root "docs\images" }
@@ -68,7 +69,7 @@ try {
 
     if (-not $Only -or $Only -eq "portal") {
         Write-Host "Portal demo..."
-        Open-Page "http://127.0.0.1:8000/portal/?demo" 1440 900 2500
+        Open-Page $PortalUrl 1440 900 4000
         $null = Invoke-Js "document.getElementById('tour-skip').click()"
         Save-Shot "portal-overview.png" -FullPage
         # Tour stop on the device fleet, with a power cut replayed to the end.

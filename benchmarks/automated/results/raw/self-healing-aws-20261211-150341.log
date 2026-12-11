@@ -1,0 +1,40 @@
+DEVICE 1 crash  badge-012  alert=78.35 recovered=84.46 fixed_by=remediator
+DEVICE 1 hang   door-029   alert=93.62 recovered=99.71 fixed_by=remediator
+DEVICE 1 silent temp-006   alert=108.35 recovered=114.47 fixed_by=remediator
+DEVICE 2 crash  door-003   alert=74.2 recovered=80.3 fixed_by=remediator
+DEVICE 2 hang   motion-010 alert=88.95 recovered=95.07 fixed_by=remediator
+DEVICE 2 silent temp-017   alert=104.22 recovered=110.31 fixed_by=remediator
+DEVICE 3 crash  door-014   alert=73.87 recovered=79.98 fixed_by=remediator
+DEVICE 3 hang   motion-021 alert=88.62 recovered=94.74 fixed_by=remediator
+DEVICE 3 silent badge-008  alert=103.9 recovered=109.98 fixed_by=remediator
+DEVICE 4 crash  door-025   alert=73.83 recovered=79.93 fixed_by=remediator
+DEVICE 4 hang   temp-002   alert=88.58 recovered=94.69 fixed_by=remediator
+DEVICE 4 silent badge-019  alert=103.86 recovered=109.95 fixed_by=remediator
+DEVICE 5 crash  motion-006 alert=74.03 recovered=79.63 fixed_by=remediator
+DEVICE 5 hang   temp-013   alert=88.8 recovered=94.92 fixed_by=remediator
+DEVICE 5 silent door-010   alert=104.07 recovered=109.67 fixed_by=remediator
+DEVICE 6 crash  motion-017 alert=73.95 recovered=80.07 fixed_by=remediator
+DEVICE 6 hang   badge-004  alert=89.23 recovered=95.34 fixed_by=remediator
+DEVICE 6 silent door-021   alert=104.0 recovered=110.12 fixed_by=remediator
+DEVICE 7 crash  motion-028 alert=73.89 recovered=80.01 fixed_by=remediator
+DEVICE 7 hang   badge-015  alert=89.16 recovered=95.25 fixed_by=remediator
+DEVICE 7 silent motion-002 alert=103.91 recovered=110.03 fixed_by=remediator
+DEVICE 8 crash  temp-009   alert=74.14 recovered=79.75 fixed_by=remediator
+DEVICE 8 hang   door-006   alert=88.92 recovered=95.02 fixed_by=remediator
+DEVICE 8 silent motion-013 alert=104.15 recovered=109.77 fixed_by=remediator
+DEVICE 9 crash  temp-020   alert=74.29 recovered=80.36 fixed_by=remediator
+DEVICE 9 hang   door-017   alert=89.04 recovered=95.15 fixed_by=remediator
+DEVICE 9 silent motion-024 alert=104.31 recovered=110.4 fixed_by=remediator
+DEVICE 10 crash  badge-011  alert=73.91 recovered=80.02 fixed_by=remediator
+DEVICE 10 hang   door-028   alert=88.68 recovered=94.78 fixed_by=remediator
+DEVICE 10 silent temp-005   alert=103.92 recovered=109.53 fixed_by=remediator
+SERVICE 1 mediamtx           alert=89.66 recovered=93.98 fixed_by=remediator
+SERVICE 2 integration        alert=92.2 recovered=97.23 fixed_by=remediator
+SERVICE 3 mosquitto-exporter alert=89.68 recovered=92.74 fixed_by=remediator
+SERVICE 4 frigate            alert=89.67 recovered=107.37 fixed_by=remediator
+SERVICE 5 mediamtx           alert=89.67 recovered=94.55 fixed_by=remediator
+SERVICE 6 integration        alert=92.21 recovered=96.74 fixed_by=remediator
+SERVICE 7 mosquitto-exporter alert=89.68 recovered=93.24 fixed_by=remediator
+SERVICE 8 frigate            alert=89.67 recovered=109.39 fixed_by=remediator
+RESULT run_id=20261211-150341 incidents=38 fixed_automatically=38 human_interventions=0 device_mttr_median_s=95.0 device_mttr_max_s=114.47 service_mttr_median_s=95.6 service_mttr_max_s=109.39 escalations_recorded=1 escalated_alerts=CameraOffline
+

@@ -1,17 +1,22 @@
 # Site-in-a-Pipeline
 
-**Infrastructure-as-code platform that stands up, secures, monitors, and self-heals a data center site's physical security stack, so onboarding a new site is a pipeline run, not a project.**
+**Infrastructure-as-code platform that stands up, secures, monitors, and self-heals a data center site's physical security stack from code, with every result measured on AWS.**
 
-![Status](https://img.shields.io/badge/status-in%20development-orange)
+[![CI](https://github.com/aedingbo/security-platform-automation/actions/workflows/ci.yml/badge.svg)](https://github.com/aedingbo/security-platform-automation/actions/workflows/ci.yml)
+![Status](https://img.shields.io/badge/status-lab%20complete-brightgreen)
 ![IaC](https://img.shields.io/badge/IaC-Terraform%20%7C%20PowerShell%20DSC-blue)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-GitHub%20Actions-black)
 ![Observability](https://img.shields.io/badge/observability-Prometheus%20%7C%20Grafana-red)
+
+**Try the interactive demo:** https://aedingbo.github.io/security-platform-automation/ (the operator portal replaying data and incidents recorded on AWS, with a 3-minute guided tour).
+
+[![Operator portal](docs/images/portal-overview.png)](https://aedingbo.github.io/security-platform-automation/)
 
 ---
 
 ## Current Status
 
-**In active development.** This repo is updated as each part is finished, so this section is always current.
+**Lab build complete.** Every part below was built and measured in an AWS lab site. Future work is listed at the end of this section.
 
 **Built and measured:**
 - Windows Server build and hardening automated with Terraform and PowerShell: 83.8% faster than the manual runbook (14.66 min to 2.38 min), 45 operator steps reduced to 1.
@@ -22,12 +27,14 @@
 - Camera onboarding API: a 16-step manual runbook replaced by 1 authenticated API call. It validates the request, adds the camera to the NVR, and confirms the camera is live, monitored and recording. On AWS it onboarded 10/10 cameras with a 50.5 s median ([API tests](benchmarks/api-tests.md)).
 - API security: short-lived signed tokens, role-based access control that denies by default, and a tamper-evident hash-chained audit log. A security test suite rejected 64/64 unauthorized requests (forged, unsigned, expired, edited tokens and wrong roles), and every refusal was audited.
 - IoT device monitoring: 100 simulated site devices (door, badge, motion, temperature sensors) over MQTT, with three layers of failure detection: Last Will, broker keepalive and an application heartbeat check. On AWS, 30 of 30 injected failures were detected: crash in 1.0 s, power or network loss in 15.1 s, and a frozen sensor in 27.5 s (medians). There were 0 false alerts over a 5-minute quiet period, and a separate alert for mass outages ([results](benchmarks/device-outage.md)).
-
-**Built, AWS benchmark in progress:** self-healing remediation (an alert-driven playbook with a least-privilege executor) and CI/CD (GitHub Actions tests on every push; an OIDC deploy pipeline with a smoke test and automatic rollback). A local test fixed 5 of 5 injected failures without a human; the AWS results will replace that here.
+- Self-healing: Prometheus alerts trigger a remediation playbook that power-cycles devices or restarts frozen services through a least-privilege executor, verifies the fix, and escalates anything risky (a dark camera may be tampering) to a person. On AWS it fixed 38 of 38 injected failures with 0 human interventions; devices and services were healthy again in a median of about 95 s, most of it the deliberate 1-minute alert confirmation window ([results](benchmarks/self-healing.md)).
+- CI/CD with automatic rollback: GitHub Actions tests every push; a deploy workflow signs in to AWS with OIDC (no stored keys), ships a versioned release of the integration service through Systems Manager, and smoke-tests its behaviour. A deliberately broken release that passes the unit tests was caught and rolled back automatically in 5 of 5 runs on AWS, live for a median of 3.5 s; 5 of 5 good releases deployed ([results](benchmarks/deploy-rollback.md)).
 
 **Also built:** an operator portal with a guided interactive demo, and a provisioned Grafana site overview dashboard.
 
-The Solution table below describes what is built. Packer, Ansible and a single pipeline run for a whole site are future work. Rows marked "Pending" in the Results table have targets, not results.
+**Future work:** a single pipeline run that deploys a whole site (and its manual baseline, BL-04), a Packer golden image, Ansible orchestration, and MQTT client credentials with topic ACLs.
+
+The Solution table below describes what is built.
 
 ---
 
@@ -45,7 +52,7 @@ Physical security for data centers, including cameras, access control, IoT senso
 
 ### The Solution
 
-A single, reproducible platform where **one pipeline run stands up an entire site's security stack**, and the platform keeps itself healthy afterwards:
+A single, reproducible platform where **an entire site's security stack is built from code**, changes ship through a tested pipeline, and the platform keeps itself healthy afterwards:
 
 | Problem | What this platform does |
 |---|---|
@@ -66,15 +73,15 @@ A single, reproducible platform where **one pipeline run stands up an entire sit
 | Operator steps to build and harden one server | 45 | 1 | n/a | **97.8% reduction** |
 | Manual administrative steps per site deploy (BL-04) | Not measured | Not measured | n/a | Future work |
 | Camera onboarding (operator steps; the manual runbook was not timed) | 16 steps ([BL-02 runbook](benchmarks/manual-baselines/BL-02-camera-onboarding.md)) | 1 API call; 50.5 s median, 10/10 onboarded on AWS (44.8 to 162.0 s; the slowest was the first trial after boot) | 1 step | **Met (10/10)** |
-| Mean time to recovery (MTTR), automated remediation | Not measured (no manual baseline, by decision) | TBD | Recovery without a human | Pending |
-| Incidents resolved without a human (self-healing) | n/a | TBD | All injected failures | Pending |
+| Automated recovery time (failure injected until healthy; 30 device failures and 8 frozen services on AWS) | Not measured (no manual baseline, by decision) | Devices 95.0 s median (79.6 to 114.5 s); services 95.6 s median (92.7 to 109.4 s); the fix itself took about 5 s after the alert | Recovery without a human | Measured |
+| Incidents resolved without a human (self-healing, 38 injected on AWS) | n/a | 38 of 38; 0 human interventions; 1 camera alert escalated to a person by design | All injected failures | **Met (38/38)** |
 | Configuration drift detection (firewall disabled on purpose, 10 trials across 3 servers) | n/a | 6.2 s median, 16.8 s max detect; 9.6 s median to auto-fix | ≤ 30 s | **Met (10/10)** |
 | Bad patch blast radius (deliberately broken package, canary-first rollout, 10 trials) | n/a | 1 of 3 servers in 10/10 trials; halted, rolled back and alerted in 10/10; fleet healthy after 10/10 | Canary only | **Met (10/10)** |
 | Bad patch recovery (broken package installed until canary healthy again) | n/a | 58.0 s median (55.9 to 68.2 s): 39.0 s to detect, 19.5 s to roll back | n/a | Measured |
 | Camera outage alerting (camera feed stopped on purpose on the AWS security host, 10 trials) | n/a | Alerted 10/10, 84.3 s median (71.0 to 99.8 s, including a deliberate 60 s confirmation window); cleared 10/10, 14.7 s median after recovery | n/a | Measured |
 | Security event processing latency (p95, MQTT publish to stored, 10,000 events at 200/s, AWS, median of 3 runs) | 710.7 ms (SQLite out of the box) | 1.85 ms (after write-path tuning) | < 1 s | **Met; 99.7% reduction** |
 | IoT device failure detection (100 devices, 30 injected failures on AWS: 10 crash, 10 power/network loss, 10 frozen sensor) | n/a | Detected 30/30: 1.0 s crash, 15.1 s power/network loss, 27.5 s frozen sensor (medians); alerted 30/30 after a deliberate 1-minute confirmation window; 0 false alerts in a 5-minute quiet period | n/a | Measured |
-| Failed deployment recovery (auto-rollback) | TBD | TBD | ≤ 2 min | Pending |
+| Failed deployment recovery (auto-rollback; 5 broken and 5 good releases through GitHub Actions on AWS) | n/a | Broken release rolled back 5/5: live 3.5 s median (3.4 to 3.7 s); 50 s median for the whole pipeline run; 5/5 good releases deployed | ≤ 2 min | **Met (5/5)** |
 | Consecutive successful automated server builds (BL-01, 10 runs) | n/a | 10 / 10 | 10 / 10 | **Met** |
 | Unauthorized requests rejected (security test suite: 64 attack requests plus 5 allowed controls, AWS) | n/a | 100% (64 of 64); 5/5 controls passed; 60/60 refusals and 4/4 failed logins audited; audit chain intact | 100% | **Met** |
 | Windows configuration compliance (10 controls) | n/a | 100% on all 10 BL-01 deployments; 3/3 servers compliant under DSC | 100% | **Met** |
@@ -210,8 +217,8 @@ This project was built with an AI pair-programming assistant. To be transparent 
 | 6 | Windows fleet: Packer golden AMI | n/a | Future work |
 | 6 | Windows fleet: PowerShell DSC baseline (10 controls) and drift watcher | Paired (controls hand-written with guidance; bootstrap and watcher generated) | Done |
 | 7 | Windows patch pipeline: Chocolatey, private package source, canary rings, automatic halt | Paired (canary rollout logic hand-written; package source, packaging, helpers and bad-package test generated) | Done |
-| 8 | Self-healing: remediation playbook, safety guard, allowlisted executor, failure-injection test | Generated (reviewed and run by me) | Built; AWS benchmark in progress |
-| 9 | CI/CD: GitHub Actions tests, OIDC deploy, smoke test, automatic rollback | Generated (reviewed and run by me) | Built; AWS benchmark in progress |
+| 8 | Self-healing: remediation playbook, safety guard, allowlisted executor, failure-injection test | Generated (reviewed and run by me) | Done and measured |
+| 9 | CI/CD: GitHub Actions tests, OIDC deploy, smoke test, automatic rollback | Generated (reviewed and run by me) | Done and measured |
 | 10 | Operator portal with guided interactive demo | Generated (front end); Paired (API integration) | Done |
 | 11 | Benchmark suite | Paired (methodology hand-written; timing harness generated) | Done |
 | 11 | Full-site deploy from one pipeline run (BL-04) | n/a | Future work |
