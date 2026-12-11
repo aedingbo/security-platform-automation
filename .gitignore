@@ -45,3 +45,6 @@ Thumbs.db
 stack/.env
 stack/media/*.webm
 stack/media/*.mp4
+
+# Saved Terraform plans can contain sensitive values
+*.tfplan

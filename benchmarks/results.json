@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-07",
+  "updated": "2026-12-11",
   "environment": {
     "cloud": "AWS us-east-2",
     "instance_type": "t3.medium",
@@ -76,6 +76,31 @@
       "clear_s": { "median": 14.7, "min": 13.6, "max": 29.5 },
       "source": "benchmarks/automated/results/stack-alerts.csv (health: stack-health.log)",
       "note": "Detection includes the alert rule's deliberate 60 s 'for' window plus up to 15 s for the next scrape and up to 15 s for the next rule evaluation. Alert rules hand-written; stack and harness generated."
+    },
+    {
+      "id": "security_event_latency_p95",
+      "scope": "Integration service on the AWS security host (m7i.large, gp3). Per run: 10,000 unique Frigate-shaped records (5,000 detections x new + end) plus 1,000 duplicate redeliveries and 1,000 update messages, published to MQTT at 200 messages/s. Latency = MQTT publish to stored in SQLite, every record. 3 runs per SQLite write-path setting, same workload.",
+      "target": "< 1 s",
+      "by_setting_median_of_3_runs_ms": {
+        "default": { "p50": 388.06, "p95": 710.69, "p99": 748.98, "max": 762.47, "runs_p95": [538.91, 925.98, 710.69] },
+        "wal": { "p50": 0.42, "p95": 1.92, "p99": 3.37, "max": 31.25 },
+        "wal-bg": { "p50": 0.41, "p95": 1.85, "p99": 3.27, "max": 31.64 }
+      },
+      "result_ms": 1.85,
+      "baseline_ms": 710.69,
+      "reduction_pct": 99.7,
+      "source": "benchmarks/automated/results/event-benchmark-aws.csv (raw: results/raw/event-latency-aws-<run>.csv, every record's latency)",
+      "target_met": true,
+      "note": "wal-bg is the production setting. On AWS, WAL alone gives nearly all of the gain; moving checkpoints to a background thread made no meaningful difference on EBS (it mattered only on the laptop's Docker Desktop disk). See benchmarks/event-latency-investigation.md. Normalize and de-duplicate logic hand-written; service plumbing and benchmark generated."
+    },
+    {
+      "id": "security_event_delivery_success",
+      "scope": "Same 9 runs as security_event_latency_p95.",
+      "target": ">= 99.9%",
+      "result": "100% (90,000 of 90,000 unique records stored; 9,000 of 9,000 duplicates dropped; no record stored twice)",
+      "runs_meeting_target": "9 of 9",
+      "source": "benchmarks/automated/results/event-benchmark-aws.csv",
+      "target_met": true
     }
   ],
   "pending": [
@@ -83,9 +108,7 @@
     "camera onboarding: 16 manual steps (BL-02 runbook, not timed) vs automated steps and measured time (integration service)",
     "mean time to recovery (BL-03)",
     "manual incident interventions (BL-03)",
-    "security event p95 latency",
     "failed deployment recovery time",
-    "unauthorized request rejection",
-    "security event delivery success"
+    "unauthorized request rejection"
   ]
 }

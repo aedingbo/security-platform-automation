@@ -18,8 +18,9 @@
 - PowerShell DSC compliance baseline (10 CIS-based controls) with a drift watcher: drift detected in 6.2 s median and auto-fixed in 9.6 s median, 10/10 trials.
 - Canary-first Windows patch pipeline (Chocolatey, private package source): a deliberately broken patch was stopped at the canary, rolled back and alerted in 10/10 trials.
 - Physical security stack (Frigate NVR, MQTT, virtual cameras, Prometheus, Alertmanager, Grafana) on an AWS host with zero inbound ports: camera outages alerted 10/10 and cleared in a 14.7 s median.
+- Python event integration service (MQTT, FastAPI, SQLite) that normalizes and de-duplicates camera events: 100% of 10,000 events delivered and all 1,000 duplicates dropped in 9/9 runs on AWS, 1.85 ms p95 latency. Profiling and database write-path tuning cut p95 latency 99.7% (710.7 ms to 1.85 ms) on the same workload ([investigation](benchmarks/event-latency-investigation.md)).
 
-**In progress, in build order:** integration service (event pipeline, camera onboarding API, auth and audit log), IoT device simulator, self-healing remediation, CI/CD with automatic rollback, security test suite, operator portal, Grafana dashboards.
+**In progress, in build order:** integration service (camera onboarding API, auth and audit log), IoT device simulator, self-healing remediation, CI/CD with automatic rollback, security test suite, operator portal, Grafana dashboards.
 
 The Solution table below describes the full design. Only the items listed under "Built and measured" are complete. Rows marked "Pending" in the Results table have targets, not results.
 
@@ -66,12 +67,12 @@ A single, reproducible platform where **one pipeline run stands up an entire sit
 | Bad patch blast radius (deliberately broken package, canary-first rollout, 10 trials) | n/a | 1 of 3 servers in 10/10 trials; halted, rolled back and alerted in 10/10; fleet healthy after 10/10 | Canary only | **Met (10/10)** |
 | Bad patch recovery (broken package installed until canary healthy again) | n/a | 58.0 s median (55.9 to 68.2 s): 39.0 s to detect, 19.5 s to roll back | n/a | Measured |
 | Camera outage alerting (camera feed stopped on purpose on the AWS security host, 10 trials) | n/a | Alerted 10/10, 84.3 s median (71.0 to 99.8 s, including a deliberate 60 s confirmation window); cleared 10/10, 14.7 s median after recovery | n/a | Measured |
-| Security event processing latency (p95) | TBD | TBD | < 1 s | Pending |
+| Security event processing latency (p95, MQTT publish to stored, 10,000 events at 200/s, AWS, median of 3 runs) | 710.7 ms (SQLite out of the box) | 1.85 ms (after write-path tuning) | < 1 s | **Met; 99.7% reduction** |
 | Failed deployment recovery (auto-rollback) | TBD | TBD | ≤ 2 min | Pending |
 | Consecutive successful automated server builds (BL-01, 10 runs) | n/a | 10 / 10 | 10 / 10 | **Met** |
 | Unauthorized requests rejected (security test suite) | TBD | TBD | 100% | Pending |
 | Windows configuration compliance (10 controls) | n/a | 100% on all 10 BL-01 deployments; 3/3 servers compliant under DSC | 100% | **Met** |
-| Security event delivery success (10,000 events) | TBD | TBD | ≥ 99.9% | Pending |
+| Security event delivery success (10,000 events plus 1,000 duplicates and 1,000 noise messages per run, 9 runs on AWS) | n/a | 100% (90,000 of 90,000 stored; 9,000 of 9,000 duplicates dropped) | ≥ 99.9% | **Met (9/9)** |
 
 **Test workload:** 3 Windows Server 2022 Core VMs on AWS EC2 · 100 simulated IoT devices · 10,000 synthetic security events · virtual cameras streaming prerecorded footage.
 
@@ -200,7 +201,7 @@ This project was built with an AI pair-programming assistant. To be transparent 
 | 1b | BL-01 automation: Terraform server build, PowerShell hardening, Systems Manager verification, benchmark harness | Generated (AI-written from my runbook; I reviewed, debugged and benchmarked it) | Done |
 | 2 | Observability: Prometheus, Alertmanager, Grafana | Paired (alert rules hand-written; base config generated; dashboards planned) | Alerting done; dashboards not started |
 | 3 | Security platform: Frigate, MQTT, virtual cameras, Linux host on AWS with zero inbound ports | Generated (Docker Compose, service configs, host Terraform and test harness; reviewed and run by me) | Done |
-| 4 | Integration service: event consumer, normalization, de-duplication | Hand-written (normalize and de-duplicate logic); Paired (MQTT listener, storage, API and tests generated) | Working; benchmark in progress |
+| 4 | Integration service: event consumer, normalization, de-duplication | Hand-written (normalize and de-duplicate logic); Paired (MQTT listener, storage, API and tests generated) | Done and measured |
 | 4 | Integration service: auth (JWT + RBAC), audit logging, retry/backoff | Paired | Not started |
 | 5 | IoT simulator and device availability (MQTT Last Will) | Generated | Not started |
 | 6 | Windows fleet: Terraform site (VPC + 3 Windows servers) | Generated (reviewed and run by me) | Done |

@@ -16,21 +16,37 @@ locals {
     if !startswith(f, ".") && !endswith(f, ".webm") && !endswith(f, ".mp4") && !endswith(f, ".part")
   ]
 
+  # The integration service (step 10). docker-compose.yml builds it from ../services/integration,
+  # so its source must sit next to the stack on the host.
+  service_dir = "${path.module}/../../../services/integration"
+  service_files = [
+    for f in fileset(local.service_dir, "**") : f
+    if !strcontains(f, "__pycache__") && !strcontains(f, ".pytest_cache")
+  ]
+
   # cloud-init: the first-boot instructions for Ubuntu. Built with yamlencode so indentation can't break it.
+  # Files are sent as plain text (yamlencode escapes them safely): text compresses about 3 times better
+  # than base64, which keeps the whole script under the 16 KB user data limit. Known limit: as the
+  # service grows, code delivery moves to a container registry built by the CI/CD pipeline (step 14).
   linux_cloud_config = "#cloud-config\n${yamlencode({
-    # Copy the stack files onto the server.
-    write_files = [
-      for f in local.stack_files : {
-        path     = "/opt/site-security/${f}"
-        encoding = "b64"
-        content  = filebase64("${local.stack_dir}/${f}")
-      }
-    ]
+    # Copy the stack and the integration service onto the server.
+    write_files = concat(
+      [for f in local.stack_files : {
+        path    = "/opt/site-security/${f}"
+        content = file("${local.stack_dir}/${f}")
+      }],
+      [for f in local.service_files : {
+        path    = "/opt/services/integration/${f}"
+        content = file("${local.service_dir}/${f}")
+      }],
+    )
     runcmd = [
       # Cost guardrail: power off (= terminate) after the lab window.
       "shutdown -h +${var.self_destruct_hours * 60}",
       "apt-get update",
       "DEBIAN_FRONTEND=noninteractive apt-get install -y docker.io docker-compose-v2",
+      # Compose uses buildx to build the integration service image; separate so a missing package can't stop Docker.
+      "DEBIAN_FRONTEND=noninteractive apt-get install -y docker-buildx || true",
       "systemctl enable --now docker",
       "sh /opt/site-security/media/get-footage.sh",
       # Grafana admin password: generated on the server, never stored in code or notes.
