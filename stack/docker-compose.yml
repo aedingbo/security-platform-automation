@@ -63,8 +63,13 @@ services:
       MQTT_TOPIC: frigate/events
       DB_PATH: /data/events.db
       SQLITE_MODE: ${SQLITE_MODE:-wal-bg}   # write-path setting; other values only for the latency investigation
+      FRIGATE_URL: http://frigate:5000        # onboarding changes Frigate only through its API (never Docker)
+      PROMETHEUS_URL: http://prometheus:9090
+      INVENTORY_PATH: /inventory/cameras.csv
+      ALLOWED_STREAM_HOSTS: mediamtx          # camera streams may only point here (blocks SSRF)
     volumes:
       - integration-data:/data
+      - ./inventory:/inventory                # the site's camera inventory (onboarding appends to it)
     ports:
       - "127.0.0.1:8000:8000"   # REST API (auth is added in part C): localhost only
     depends_on:

@@ -1,7 +1,9 @@
-# Private package source for the patch pipeline (step 6).
-# Only packages the pipeline uploads here can reach the servers. The servers get NO S3 permissions:
-# for each install the pipeline hands a server a presigned link that expires after 15 minutes,
-# and the server checks the package's SHA-256 hash before installing it.
+# Private site bucket.
+# 1. Package source for the patch pipeline (step 6). Only packages the pipeline uploads here can reach the
+#    servers. The Windows servers get NO S3 permissions: for each install the pipeline hands a server a
+#    presigned link that expires after 15 minutes, and the server checks the package's SHA-256 hash first.
+# 2. site/: the Linux host's stack and integration service files (linux.tf). Only the Linux host can read
+#    them, and only that folder.
 
 resource "aws_s3_bucket" "packages" {
   bucket_prefix = "${lower(var.site_name)}-packages-"
