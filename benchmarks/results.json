@@ -101,14 +101,36 @@
       "runs_meeting_target": "9 of 9",
       "source": "benchmarks/automated/results/event-benchmark-aws.csv",
       "target_met": true
+    },
+    {
+      "id": "camera_onboarding",
+      "scope": "POST /cameras on the integration service, AWS security host (m7i.large, gp3). Each trial: operator login, one API call that validates the request, probes the stream, adds the camera to Frigate (config save and restart), waits until it is detecting live, monitored by Prometheus and recording, then writes the inventory; the camera is removed before the next trial. Run 20261211-121943, 10 trials.",
+      "manual": { "steps": 16, "timed": false, "source": "benchmarks/manual-baselines/BL-02-camera-onboarding.md" },
+      "automated": { "steps": 1, "onboarded": "10 of 10", "median_s": 50.5, "mean_s": 61.03, "min_s": 44.83, "max_s": 161.99, "median_s_trials_2_to_10": 47.95 },
+      "step_median_s": { "probe_stream": 2.48, "add_to_frigate": 12.08, "wait_live": 30.27, "wait_monitored": 3.51, "wait_recording": 0.01, "write_inventory": 0.0 },
+      "target": "1 step",
+      "target_met": true,
+      "source": "benchmarks/automated/results/onboarding-aws.csv",
+      "note": "The BL-02 runbook was not timed, so no percent-faster figure is claimed. Trial 1 was the first Frigate config save and restart after the host booted (add_to_frigate 129.2 s vs 11.1 to 12.2 s in trials 2 to 10). Most of each trial is Frigate's own restart and startup. Request validation hand-written; onboarding plumbing and harness generated."
+    },
+    {
+      "id": "unauthorized_requests_rejected",
+      "scope": "Security test suite against the integration service API on AWS. 64 requests that must be refused: 11 kinds of bad token (none, empty, garbage, forged signature, alg none, role edited inside a real token, expired, wrong issuer, missing expiry, unknown role, missing role) against 5 protected endpoints, 5 wrong-role requests, 4 failed logins. Plus 5 positive controls that must succeed. Run 20261211-121943.",
+      "target": "100%",
+      "result": "100% (64 of 64 rejected)",
+      "allowed_controls_passed": "5 of 5",
+      "denials_audited": "60 of 60",
+      "failed_logins_audited": "4 of 4",
+      "audit_chain_intact": true,
+      "source": "benchmarks/automated/results/security-tests-aws.csv (per-request: results/raw/security-test-aws-20261211-121943.csv)",
+      "target_met": true,
+      "note": "Role permission table and access check (authz.py) hand-written; token handling, audit log and test suite generated."
     }
   ],
   "pending": [
     "manual admin steps for a full site deploy (BL-04)",
-    "camera onboarding: 16 manual steps (BL-02 runbook, not timed) vs automated steps and measured time (integration service)",
     "mean time to recovery (BL-03)",
     "manual incident interventions (BL-03)",
-    "failed deployment recovery time",
-    "unauthorized request rejection"
+    "failed deployment recovery time"
   ]
 }

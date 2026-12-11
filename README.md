@@ -19,8 +19,10 @@
 - Canary-first Windows patch pipeline (Chocolatey, private package source): a deliberately broken patch was stopped at the canary, rolled back and alerted in 10/10 trials.
 - Physical security stack (Frigate NVR, MQTT, virtual cameras, Prometheus, Alertmanager, Grafana) on an AWS host with zero inbound ports: camera outages alerted 10/10 and cleared in a 14.7 s median.
 - Python event integration service (MQTT, FastAPI, SQLite) that normalizes and de-duplicates camera events: 100% of 10,000 events delivered and all 1,000 duplicates dropped in 9/9 runs on AWS, 1.85 ms p95 latency. Profiling and database write-path tuning cut p95 latency 99.7% (710.7 ms to 1.85 ms) on the same workload ([investigation](benchmarks/event-latency-investigation.md)).
+- Camera onboarding API: a 16-step manual runbook replaced by 1 authenticated API call. It validates the request, adds the camera to the NVR, and confirms the camera is live, monitored and recording. On AWS it onboarded 10/10 cameras with a 50.5 s median ([API tests](benchmarks/api-tests.md)).
+- API security: short-lived signed tokens, role-based access control that denies by default, and a tamper-evident hash-chained audit log. A security test suite rejected 64/64 unauthorized requests (forged, unsigned, expired, edited tokens and wrong roles), and every refusal was audited.
 
-**In progress, in build order:** integration service (camera onboarding API, auth and audit log), IoT device simulator, self-healing remediation, CI/CD with automatic rollback, security test suite, operator portal, Grafana dashboards.
+**In progress, in build order:** IoT device simulator, self-healing remediation, CI/CD with automatic rollback, operator portal, Grafana dashboards.
 
 The Solution table below describes the full design. Only the items listed under "Built and measured" are complete. Rows marked "Pending" in the Results table have targets, not results.
 
@@ -60,7 +62,7 @@ A single, reproducible platform where **one pipeline run stands up an entire sit
 | Windows Server provisioning + hardening time (per server) | 14.66 min (median of 3) | 2.38 min (median of 10) | n/a | **83.8% reduction** |
 | Operator steps to build and harden one server | 45 | 1 | n/a | **97.8% reduction** |
 | Manual administrative steps per site deploy | TBD | TBD | ≥ 85% reduction | Pending |
-| Camera onboarding (operator steps; the manual runbook was not timed) | 16 steps ([BL-02 runbook](benchmarks/manual-baselines/BL-02-camera-onboarding.md)) | TBD (1 API call; time measured) | 1 step | Pending |
+| Camera onboarding (operator steps; the manual runbook was not timed) | 16 steps ([BL-02 runbook](benchmarks/manual-baselines/BL-02-camera-onboarding.md)) | 1 API call; 50.5 s median, 10/10 onboarded on AWS (44.8 to 162.0 s; the slowest was the first trial after boot) | 1 step | **Met (10/10)** |
 | Mean time to recovery (MTTR) | TBD | TBD | ≥ 80% reduction | Pending |
 | Manual incident interventions | TBD | TBD | ≥ 80% reduction | Pending |
 | Configuration drift detection (firewall disabled on purpose, 10 trials across 3 servers) | n/a | 6.2 s median, 16.8 s max detect; 9.6 s median to auto-fix | ≤ 30 s | **Met (10/10)** |
@@ -70,7 +72,7 @@ A single, reproducible platform where **one pipeline run stands up an entire sit
 | Security event processing latency (p95, MQTT publish to stored, 10,000 events at 200/s, AWS, median of 3 runs) | 710.7 ms (SQLite out of the box) | 1.85 ms (after write-path tuning) | < 1 s | **Met; 99.7% reduction** |
 | Failed deployment recovery (auto-rollback) | TBD | TBD | ≤ 2 min | Pending |
 | Consecutive successful automated server builds (BL-01, 10 runs) | n/a | 10 / 10 | 10 / 10 | **Met** |
-| Unauthorized requests rejected (security test suite) | TBD | TBD | 100% | Pending |
+| Unauthorized requests rejected (security test suite: 64 attack requests plus 5 allowed controls, AWS) | n/a | 100% (64 of 64); 5/5 controls passed; 60/60 refusals and 4/4 failed logins audited; audit chain intact | 100% | **Met** |
 | Windows configuration compliance (10 controls) | n/a | 100% on all 10 BL-01 deployments; 3/3 servers compliant under DSC | 100% | **Met** |
 | Security event delivery success (10,000 events plus 1,000 duplicates and 1,000 noise messages per run, 9 runs on AWS) | n/a | 100% (90,000 of 90,000 stored; 9,000 of 9,000 duplicates dropped) | ≥ 99.9% | **Met (9/9)** |
 

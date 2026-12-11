@@ -1,0 +1,2 @@
+"environment","run_id","unauthorized_sent","unauthorized_rejected","rejected_pct","allowed_controls_passed","denials_audited","failed_logins_audited","audit_chain_intact"
+"aws-m7i.large-gp3","20261211-121943","64","64","100.0","5/5","60/60","4/4","True"

@@ -1,0 +1,71 @@
+kind,case,request,status,passed
+unauthorized,no token,GET /events,401,True
+unauthorized,no token,GET /cameras,401,True
+unauthorized,no token,POST /cameras,401,True
+unauthorized,no token,GET /audit,401,True
+unauthorized,no token,GET /audit/verify,401,True
+unauthorized,empty token,GET /events,401,True
+unauthorized,empty token,GET /cameras,401,True
+unauthorized,empty token,POST /cameras,401,True
+unauthorized,empty token,GET /audit,401,True
+unauthorized,empty token,GET /audit/verify,401,True
+unauthorized,garbage token,GET /events,401,True
+unauthorized,garbage token,GET /cameras,401,True
+unauthorized,garbage token,POST /cameras,401,True
+unauthorized,garbage token,GET /audit,401,True
+unauthorized,garbage token,GET /audit/verify,401,True
+unauthorized,forged signature (wrong key),GET /events,401,True
+unauthorized,forged signature (wrong key),GET /cameras,401,True
+unauthorized,forged signature (wrong key),POST /cameras,401,True
+unauthorized,forged signature (wrong key),GET /audit,401,True
+unauthorized,forged signature (wrong key),GET /audit/verify,401,True
+unauthorized,alg none (unsigned),GET /events,401,True
+unauthorized,alg none (unsigned),GET /cameras,401,True
+unauthorized,alg none (unsigned),POST /cameras,401,True
+unauthorized,alg none (unsigned),GET /audit,401,True
+unauthorized,alg none (unsigned),GET /audit/verify,401,True
+unauthorized,role edited inside a real token,GET /events,401,True
+unauthorized,role edited inside a real token,GET /cameras,401,True
+unauthorized,role edited inside a real token,POST /cameras,401,True
+unauthorized,role edited inside a real token,GET /audit,401,True
+unauthorized,role edited inside a real token,GET /audit/verify,401,True
+unauthorized,expired,GET /events,401,True
+unauthorized,expired,GET /cameras,401,True
+unauthorized,expired,POST /cameras,401,True
+unauthorized,expired,GET /audit,401,True
+unauthorized,expired,GET /audit/verify,401,True
+unauthorized,wrong issuer,GET /events,401,True
+unauthorized,wrong issuer,GET /cameras,401,True
+unauthorized,wrong issuer,POST /cameras,401,True
+unauthorized,wrong issuer,GET /audit,401,True
+unauthorized,wrong issuer,GET /audit/verify,401,True
+unauthorized,missing expiry,GET /events,401,True
+unauthorized,missing expiry,GET /cameras,401,True
+unauthorized,missing expiry,POST /cameras,401,True
+unauthorized,missing expiry,GET /audit,401,True
+unauthorized,missing expiry,GET /audit/verify,401,True
+unauthorized,unknown role,GET /events,403,True
+unauthorized,unknown role,GET /cameras,403,True
+unauthorized,unknown role,POST /cameras,403,True
+unauthorized,unknown role,GET /audit,403,True
+unauthorized,unknown role,GET /audit/verify,403,True
+unauthorized,missing role,GET /events,401,True
+unauthorized,missing role,GET /cameras,401,True
+unauthorized,missing role,POST /cameras,401,True
+unauthorized,missing role,GET /audit,401,True
+unauthorized,missing role,GET /audit/verify,401,True
+unauthorized,viewer onboards a camera,POST /cameras,403,True
+unauthorized,viewer reads the audit log,GET /audit,403,True
+unauthorized,viewer verifies the audit log,GET /audit/verify,403,True
+unauthorized,operator reads the audit log,GET /audit,403,True
+unauthorized,operator verifies the audit log,GET /audit/verify,403,True
+unauthorized,wrong password,POST /token,401,True
+unauthorized,another user's password,POST /token,401,True
+unauthorized,unknown user,POST /token,401,True
+unauthorized,empty password,POST /token,401,True
+allowed,viewer reads events,GET /events,200,True
+allowed,viewer reads the camera list,GET /cameras,200,True
+allowed,operator passes the onboarding access check,POST /cameras,422,True
+allowed,admin reads the audit log,GET /audit,200,True
+allowed,admin verifies the audit log,GET /audit/verify,200,True
+
