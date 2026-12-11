@@ -1,0 +1,11 @@
+# Loads the dashboards in this folder at startup (step 17). They live in the repo, so every new site gets
+# the same dashboards, and changes go through review like any other code. Read-only in the Grafana UI.
+apiVersion: 1
+providers:
+  - name: site-security
+    folder: Site security
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/provisioning/dashboards
