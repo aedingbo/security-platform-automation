@@ -197,7 +197,7 @@ class EventStore:
         if camera:
             sql += " WHERE camera = ?"
             params.append(camera)
-        sql += " ORDER BY received_utc DESC LIMIT ?"
+        sql += " ORDER BY recieved_utc DESC LIMIT ?"  # deliberate bug for the rollback test
         params.append(limit)
         with self._lock:
             rows = self._db.execute(sql, params).fetchall()
