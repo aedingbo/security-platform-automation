@@ -1,12 +1,15 @@
 # Alertmanager: receives alerts from Prometheus, groups them, and sends them on.
-# For now alerts are visible in the Alertmanager page (http://localhost:9093).
-# Step 12 adds a webhook receiver that triggers automatic remediation.
+# Step 12: every alert goes to the remediator, which fixes the known ones and escalates the rest
+# (see services/remediator/playbook.py). Alerts are also visible at http://localhost:9093.
 route:
-  receiver: security-team
-  group_by: [alertname, instance]
-  group_wait: 10s
-  group_interval: 1m
+  receiver: remediator
+  group_by: [alertname, device, job]   # one notification per device or service, so each gets its own fix
+  group_wait: 5s
+  group_interval: 30s
   repeat_interval: 1h
 
 receivers:
-  - name: security-team
+  - name: remediator
+    webhook_configs:
+      - url: http://remediator:9000/alerts
+        send_resolved: true

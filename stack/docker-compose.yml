@@ -7,6 +7,7 @@
 #   mosquitto     -> MQTT message broker (security events, device status)
 #   integration   -> integration service: events, camera onboarding, device registry, login, audit log
 #   iot-simulator -> the site's 100 IoT devices (step 11)
+#   remediator    -> self-healing: alerts in, automatic fixes out (step 12); executor does the restarts
 #   prometheus    -> collects metrics from everything; alertmanager raises alerts; grafana shows them
 #
 # Security: every web UI is published on 127.0.0.1 only (this machine). In AWS the host has zero
@@ -60,6 +61,9 @@ services:
 
   integration:                   # step 10: normalizes, de-duplicates and stores security events
     build: ../services/integration
+    # Step 14: each deployed version is its own image tag (deploy/deploy.sh sets INTEGRATION_VERSION in .env),
+    # so the previous one stays on the host for an instant rollback.
+    image: site-security-integration:${INTEGRATION_VERSION:-latest}
     environment:
       MQTT_HOST: mosquitto
       MQTT_TOPIC: frigate/events
@@ -96,6 +100,28 @@ services:
     # inside the stack's network, by the benchmark and by step 12's self-healing.
     depends_on:
       - mosquitto
+    restart: unless-stopped
+
+  remediator:                    # step 12: receives alerts from Alertmanager and fixes known problems
+    build: ../services/remediator
+    environment:
+      PROMETHEUS_URL: http://prometheus:9090
+      SIMULATOR_URL: http://iot-simulator:8080
+      EXECUTOR_URL: http://executor:9101
+    volumes:
+      - remediator-data:/data      # actions.jsonl: every fix, failure and escalation
+    networks: [default, remediation]
+    # No Docker access and no published port.
+    restart: unless-stopped
+
+  executor:                      # step 12: the only container with Docker access; can only restart allowlisted services
+    build: ../services/remediator
+    command: ["python", "-u", "executor.py"]
+    user: root                   # the Docker socket is owned by root on the host
+    read_only: true
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [remediation]      # private network: only the remediator can reach it
     restart: unless-stopped
 
   mosquitto-exporter:
@@ -149,7 +175,13 @@ services:
       - prometheus
     restart: unless-stopped
 
+networks:
+  default:
+  remediation:
+    internal: true               # no route out; only the remediator and the executor are on it
+
 volumes:
+  remediator-data:
   frigate-data:
   frigate-db:
   prometheus-data:

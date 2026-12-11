@@ -38,6 +38,10 @@ scrape_configs:
     static_configs:
       - targets: ["integration:8000"]
 
+  - job_name: remediator          # self-healing: fixes, failures and escalations
+    static_configs:
+      - targets: ["remediator:9000"]
+
   - job_name: alertmanager
     static_configs:
       - targets: ["alertmanager:9093"]
