@@ -22,6 +22,7 @@ MQTT_HOST = os.getenv("MQTT_HOST", "mosquitto")
 MQTT_PORT = int(os.getenv("MQTT_PORT", "1883"))
 MQTT_TOPIC = os.getenv("MQTT_TOPIC", "frigate/events")
 DB_PATH = os.getenv("DB_PATH", "/data/events.db")
+SQLITE_MODE = os.getenv("SQLITE_MODE", "wal-bg")  # see store.py; switchable to reproduce the latency investigation
 
 log = logging.getLogger("integration")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -37,7 +38,7 @@ LATENCY = Histogram(
     buckets=(0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0),
 )
 
-store = EventStore(DB_PATH)
+store = EventStore(DB_PATH, SQLITE_MODE)
 dedup = Deduplicator()
 
 
