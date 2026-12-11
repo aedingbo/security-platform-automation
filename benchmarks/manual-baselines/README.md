@@ -38,5 +38,5 @@ This folder holds the "before" measurements: how long each task takes, and how m
 |---|---|---|---|
 | [BL-01](BL-01-windows-server-provisioning.md) | Provision one Windows Server 2022 Core instance and apply the security baseline | Provisioning time, manual admin steps, configuration compliance | Now, before Part 6 |
 | [BL-02](BL-02-camera-onboarding.md) | Onboard one camera into Frigate | Camera onboarding steps (16 manual steps; not timed, by decision: the comparison is reported as steps, and the automated time is reported on its own) | Runbook written before Part 4 |
-| BL-03 | Detect and recover a failed service | Mean time to recovery, manual interventions | After Part 3, before Part 8 |
+| BL-03 | Detect and recover a failed service | Mean time to recovery, manual interventions | **Skipped by decision (2026-12-11).** Self-healing is reported as absolute figures (automated recovery time, incidents resolved without a human), with no percent-reduction claim. |
 | BL-04 | Deploy a configuration change to the security stack | Manual admin steps, failed-deployment recovery | Before Part 9 |

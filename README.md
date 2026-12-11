@@ -64,8 +64,8 @@ A single, reproducible platform where **one pipeline run stands up an entire sit
 | Operator steps to build and harden one server | 45 | 1 | n/a | **97.8% reduction** |
 | Manual administrative steps per site deploy | TBD | TBD | ≥ 85% reduction | Pending |
 | Camera onboarding (operator steps; the manual runbook was not timed) | 16 steps ([BL-02 runbook](benchmarks/manual-baselines/BL-02-camera-onboarding.md)) | 1 API call; 50.5 s median, 10/10 onboarded on AWS (44.8 to 162.0 s; the slowest was the first trial after boot) | 1 step | **Met (10/10)** |
-| Mean time to recovery (MTTR) | TBD | TBD | ≥ 80% reduction | Pending |
-| Manual incident interventions | TBD | TBD | ≥ 80% reduction | Pending |
+| Mean time to recovery (MTTR), automated remediation | Not measured (no manual baseline, by decision) | TBD | Recovery without a human | Pending |
+| Incidents resolved without a human (self-healing) | n/a | TBD | All injected failures | Pending |
 | Configuration drift detection (firewall disabled on purpose, 10 trials across 3 servers) | n/a | 6.2 s median, 16.8 s max detect; 9.6 s median to auto-fix | ≤ 30 s | **Met (10/10)** |
 | Bad patch blast radius (deliberately broken package, canary-first rollout, 10 trials) | n/a | 1 of 3 servers in 10/10 trials; halted, rolled back and alerted in 10/10; fleet healthy after 10/10 | Canary only | **Met (10/10)** |
 | Bad patch recovery (broken package installed until canary healthy again) | n/a | 58.0 s median (55.9 to 68.2 s): 39.0 s to detect, 19.5 s to roll back | n/a | Measured |
@@ -201,7 +201,7 @@ This project was built with an AI pair-programming assistant. To be transparent 
 | Part | Scope | Authorship | Status |
 |---|---|---|---|
 | 0 | Foundations: repo, ADRs, prerequisites | Paired | In progress |
-| 1 | Manual baselines, measured by hand | Hand-written (methodology and measurements) | BL-01 done; BL-02 runbook written (steps counted, not timed); BL-03 and BL-04 not started |
+| 1 | Manual baselines, measured by hand | Hand-written (methodology and measurements) | BL-01 done; BL-02 runbook written (steps counted, not timed); BL-03 skipped by decision (self-healing reported as absolute recovery time); BL-04 not started |
 | 1b | BL-01 automation: Terraform server build, PowerShell hardening, Systems Manager verification, benchmark harness | Generated (AI-written from my runbook; I reviewed, debugged and benchmarked it) | Done |
 | 2 | Observability: Prometheus, Alertmanager, Grafana | Paired (alert rules hand-written; base config generated; dashboards planned) | Alerting done; dashboards not started |
 | 3 | Security platform: Frigate, MQTT, virtual cameras, Linux host on AWS with zero inbound ports | Generated (Docker Compose, service configs, host Terraform and test harness; reviewed and run by me) | Done |

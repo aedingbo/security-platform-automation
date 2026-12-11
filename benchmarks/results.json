@@ -144,8 +144,7 @@
   ],
   "pending": [
     "manual admin steps for a full site deploy (BL-04)",
-    "mean time to recovery (BL-03)",
-    "manual incident interventions (BL-03)",
+    "automated recovery time and incidents resolved without a human (step 12; reported as absolute figures, BL-03 manual baseline skipped by decision 2026-12-11)",
     "failed deployment recovery time"
   ]
 }
