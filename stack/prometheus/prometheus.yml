@@ -33,6 +33,11 @@ scrape_configs:
     static_configs:
       - targets: ["mosquitto-exporter:9234"]
 
+  - job_name: integration         # events received, stored, duplicates dropped, processing latency
+    metrics_path: /metrics/       # FastAPI serves the mounted metrics app with a trailing slash
+    static_configs:
+      - targets: ["integration:8000"]
+
   - job_name: alertmanager
     static_configs:
       - targets: ["alertmanager:9093"]

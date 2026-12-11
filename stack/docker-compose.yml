@@ -56,6 +56,20 @@ services:
       - mosquitto
     restart: unless-stopped
 
+  integration:                   # step 10: normalizes, de-duplicates and stores security events
+    build: ../services/integration
+    environment:
+      MQTT_HOST: mosquitto
+      MQTT_TOPIC: frigate/events
+      DB_PATH: /data/events.db
+    volumes:
+      - integration-data:/data
+    ports:
+      - "127.0.0.1:8000:8000"   # REST API (auth is added in part C): localhost only
+    depends_on:
+      - mosquitto
+    restart: unless-stopped
+
   mosquitto-exporter:
     image: sapcc/mosquitto-exporter:latest
     environment:
@@ -112,3 +126,4 @@ volumes:
   frigate-db:
   prometheus-data:
   grafana-data:
+  integration-data:

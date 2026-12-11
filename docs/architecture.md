@@ -19,7 +19,7 @@ This document describes the components of Site-in-a-Pipeline, how data moves bet
 | **Mosquitto** | MQTT broker for camera events and IoT telemetry | Lightweight, standard IoT protocol; supports ACLs and Last Will & Testament |
 | **IoT Simulator** | 100 simulated devices publishing heartbeats and telemetry | Fleet-scale testing without hardware |
 | **Integration Service** | Python/FastAPI: event normalization, de-duplication, device onboarding, health tracking, AuthN/Z, audit log, retries | Single authenticated, auditable interface to the security platform |
-| **Postgres** | Device registry, normalized events, audit log | Durable state; supports idempotent writes for de-duplication |
+| **SQLite** | Normalized events, device registry, audit log | Durable state in one file with no database server to run; a primary key makes writes idempotent, a second layer of de-duplication. Postgres is the upgrade path if several service instances ever need to share one database |
 | **Operator Portal** | Self-service web UI for security staff | Non-engineers onboard devices and check health without touching config |
 | **Prometheus / Alertmanager** | Metrics collection and alert routing | De facto standard; alerts drive automated remediation |
 | **Grafana** | Dashboards | Visual evidence for operators and benchmarks |
@@ -41,7 +41,7 @@ sequenceDiagram
     participant F as Frigate
     participant M as Mosquitto
     participant S as Integration Service
-    participant DB as Postgres
+    participant DB as SQLite
     participant P as Prometheus
 
     Cam->>F: Video stream
@@ -60,7 +60,7 @@ sequenceDiagram
     participant O as Operator (Portal)
     participant S as Integration Service
     participant F as Frigate REST API
-    participant DB as Postgres
+    participant DB as SQLite
 
     O->>S: POST /devices (authenticated, RBAC checked)
     S->>DB: Register device, write audit entry
@@ -111,7 +111,7 @@ flowchart LR
 | **Authorization** | Role-based access control: `viewer`, `operator`, `admin` |
 | **MQTT security** | Per-client usernames/passwords and topic ACLs; anonymous access disabled |
 | **Audit logging** | Every state-changing API call is recorded with actor, action, target, timestamp and outcome |
-| **Network exposure** | Security groups allow inbound traffic only from the operator's IP address. Frigate, MQTT and Postgres are reachable only inside the VPC. RDP and WinRM are never open to the internet |
+| **Network exposure** | Security groups allow inbound traffic only from the operator's IP address. Frigate, MQTT and the integration service are reachable only inside the VPC. RDP and WinRM are never open to the internet |
 | **Cloud credentials** | GitHub Actions assumes an AWS IAM role through OIDC, so no long-lived access keys exist. Human access uses IAM Identity Center with MFA |
 | **Cost guardrail** | AWS budget alarm; the whole site is destroyed with `terraform destroy` after each session |
 | **Secrets** | Kept out of Git; injected through environment and GitHub Actions secrets |

@@ -98,7 +98,7 @@ flowchart LR
             iot["IoT Simulator<br/>100 devices<br/>heartbeat + LWT"] -->|telemetry| mqtt
             mqtt --> svc["Integration Service<br/>(Python / FastAPI)<br/>normalize, dedup,<br/>onboard, health,<br/>AuthN/Z, audit, retries"]
             svc -->|REST API| frigate
-            svc --> db[("Postgres<br/>device registry<br/>audit log")]
+            svc --> db[("SQLite<br/>events, device registry,<br/>audit log")]
             portal["Operator Portal<br/>self-service onboarding"] --> svc
         end
 
@@ -156,7 +156,7 @@ Each significant decision is recorded as an Architecture Decision Record (ADR) i
 | Cloud & provisioning | AWS (VPC, EC2, IAM, OIDC), Terraform, Packer, Windows Server 2022 Core |
 | Configuration & compliance | Ansible (WinRM), PowerShell DSC, Chocolatey |
 | Security platform | Frigate NVR, Mosquitto MQTT, MediaMTX (virtual RTSP cameras) |
-| Integration service | Python 3.12, FastAPI, Postgres, JWT + RBAC |
+| Integration service | Python 3.12, FastAPI, paho-mqtt, SQLite, JWT + RBAC, pytest |
 | CI/CD | GitHub Actions (OIDC to AWS), Docker Compose |
 | Observability | Prometheus, Alertmanager, Grafana |
 | Testing & benchmarks | pytest, load generator, failure-injection scripts |
@@ -200,7 +200,7 @@ This project was built with an AI pair-programming assistant. To be transparent 
 | 1b | BL-01 automation: Terraform server build, PowerShell hardening, Systems Manager verification, benchmark harness | Generated (AI-written from my runbook; I reviewed, debugged and benchmarked it) | Done |
 | 2 | Observability: Prometheus, Alertmanager, Grafana | Paired (alert rules hand-written; base config generated; dashboards planned) | Alerting done; dashboards not started |
 | 3 | Security platform: Frigate, MQTT, virtual cameras, Linux host on AWS with zero inbound ports | Generated (Docker Compose, service configs, host Terraform and test harness; reviewed and run by me) | Done |
-| 4 | Integration service: event consumer, normalization, de-duplication | Hand-written | Not started |
+| 4 | Integration service: event consumer, normalization, de-duplication | Hand-written (normalize and de-duplicate logic); Paired (MQTT listener, storage, API and tests generated) | Working; benchmark in progress |
 | 4 | Integration service: auth (JWT + RBAC), audit logging, retry/backoff | Paired | Not started |
 | 5 | IoT simulator and device availability (MQTT Last Will) | Generated | Not started |
 | 6 | Windows fleet: Terraform site (VPC + 3 Windows servers) | Generated (reviewed and run by me) | Done |
