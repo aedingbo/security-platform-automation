@@ -1,2 +1,10 @@
-# Shell scripts run on Linux: always LF line endings
-*.sh text eol=lf
+# Files that run or are read on Linux (the security host and its containers) keep Linux line endings (LF)
+# even on a Windows checkout. A shell script with Windows line endings (CRLF) fails on Linux.
+*.sh          text eol=lf
+*.py          text eol=lf
+*.yml         text eol=lf
+*.yaml        text eol=lf
+*.conf        text eol=lf
+*.csv         text eol=lf
+Dockerfile    text eol=lf
+requirements.txt text eol=lf
