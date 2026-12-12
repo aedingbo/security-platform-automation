@@ -14,6 +14,7 @@
 
 const DEMO = location.hostname.endsWith("github.io") || new URLSearchParams(location.search).has("demo");
 const D = window.DEMO_DATA;
+const AUTHOR_LINKEDIN = "https://www.linkedin.com/in/anfernee-edingbourgh";
 const SPEED = 8;   // demo replays run 8x faster than real time; the clock shows the real measured seconds
 
 // Mirror of authz.py's role table, used only by the demo (the live API makes its own decisions).
@@ -318,6 +319,9 @@ function renderStatic() {
   $("results").replaceChildren(...D.results.map((r) => el("tr", {}, el("td", { text: r.what }), el("td", {}, el("b", { text: r.result })),
     el("td", {}, el("a", { href: `${D.repo}/blob/main/${r.evidence}`, target: "_blank", rel: "noopener", text: r.evidence.split("/").pop() })))));
   $("footer").replaceChildren(
+    el("div", { class: "credit" }, "Created by ", el("b", { text: "Anfernee Edingbourgh" }), " · ",
+      el("a", { href: AUTHOR_LINKEDIN, target: "_blank", rel: "noopener", text: "LinkedIn" }), " · ",
+      el("a", { href: D.repo, target: "_blank", rel: "noopener", text: "GitHub" })),
     DEMO ? `Interactive demo. Starting data was recorded from the lab stack on ${D.captured.slice(0, 10)}; incidents replay the medians measured on AWS (8x speed). `
          : "Live portal. Windows fleet, pipeline and results panels show the latest benchmark results. ",
     "Source code, benchmarks and raw data: ", el("a", { href: D.repo, target: "_blank", rel: "noopener", text: D.repo.replace("https://", "") }), ".");
@@ -593,8 +597,8 @@ function loadDemo() {
   state.audit = [...D.snapshot.audit].reverse();
   state.heal = [...D.snapshot.remediation].reverse().filter((h) => h.result !== "running");
   $("mode-banner").hidden = false;
-  $("mode-banner").replaceChildren(el("b", { text: "Interactive demo. " }),
-    "Starts from data recorded from the real lab stack and replays incidents with the timings measured on AWS. Use ",
+  $("mode-banner").replaceChildren(el("b", { text: "Interactive demo" }), ", created by ", el("b", { text: "Anfernee E." }),
+    " Starts from data recorded from the real lab stack and replays incidents with the timings measured on AWS. Use ",
     el("b", { text: "Take the tour" }), " for a 3-minute guided walkthrough.");
   $("role-select").hidden = false;
   $("role-select").value = state.role;

@@ -156,6 +156,8 @@ input { background: var(--panel-2); color: var(--text); border: 1px solid var(--
 .tour-actions .auto { display: inline-flex; gap: 4px; align-items: center; }
 .tour-highlight { position: relative; z-index: 51; }
 
+.footer .credit { margin-bottom: 4px; font-size: 13px; color: var(--text); }
+
 /* Camera wall: one tile per camera. States: live, frozen (no new frames), dark (no signal). */
 #panel-cameras { margin-bottom: 14px; }
 .camwall { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
