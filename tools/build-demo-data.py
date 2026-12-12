@@ -64,6 +64,7 @@ def main() -> None:
     onb = metrics["camera_onboarding"]
     lat = metrics["security_event_latency_p95"]
     sec = metrics["unauthorized_requests_rejected"]
+    cam = metrics["camera_outage_alerting"]
     heal_m = metrics.get("self_healing", {})
     roll_m = metrics.get("failed_deployment_recovery", {})
     results = [
@@ -73,6 +74,9 @@ def main() -> None:
          "evidence": "benchmarks/automated/results/drift-detection.csv"},
         {"what": "Broken patch contained at the canary (10 trials)", "result": "1 of 3 servers affected in 10/10; rolled back in 58.0 s median",
          "evidence": "benchmarks/automated/results/patch-rollout.csv"},
+        {"what": "Camera outage alerting (10 feed cuts)",
+         "result": f"Alerted {cam['alerted']}, {cam['detect_s']['median']} s median (includes a deliberate 1-minute check); cleared {cam['clear_s']['median']} s after the feed returned",
+         "evidence": "benchmarks/automated/results/stack-alerts.csv"},
         {"what": "Security event latency, p95 (10,000 events at 200/s)", "result": f"{lat['baseline_ms']} ms -> {lat['result_ms']} ms (99.7% lower); 100% delivered",
          "evidence": "benchmarks/automated/results/event-benchmark-aws.csv"},
         {"what": "Camera onboarding", "result": f"16 manual steps -> 1 API call; {onb['automated']['median_s']} s median, 10/10",

@@ -2416,6 +2416,11 @@ window.DEMO_DATA = {
    "evidence": "benchmarks/automated/results/patch-rollout.csv"
   },
   {
+   "what": "Camera outage alerting (10 feed cuts)",
+   "result": "Alerted 10 of 10, 84.3 s median (includes a deliberate 1-minute check); cleared 14.7 s after the feed returned",
+   "evidence": "benchmarks/automated/results/stack-alerts.csv"
+  },
+  {
    "what": "Security event latency, p95 (10,000 events at 200/s)",
    "result": "710.69 ms -> 1.85 ms (99.7% lower); 100% delivered",
    "evidence": "benchmarks/automated/results/event-benchmark-aws.csv"
