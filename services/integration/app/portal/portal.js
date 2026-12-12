@@ -50,8 +50,12 @@ const fmt = (s) => (s == null ? "?" : `${Number(s).toFixed(1)} s`);
 const state = {
   token: null, user: null, role: null,
   devices: new Map(), cameras: [], events: [], audit: [], heal: [], deploys: [],
-  alerts: [], dark: new Set(), selected: null, busy: false, evidence: null,
+  alerts: [], dark: new Set(), frozen: new Set(), darkSince: new Map(), selected: null, busy: false, evidence: null,
 };
+
+// Demo footage: short clips of the exact video the lab's virtual cameras streamed to Frigate (CC0, see stack/media/ATTRIBUTION.md).
+const FOOTAGE = new Set(["front_gate", "loading_dock", "parking_lot"]);
+const footageFor = (c) => [c.stream?.split("/").pop(), c.camera].find((n) => FOOTAGE.has(n)) || null;
 
 /* ---------------------------------------------------------------- live API */
 async function api(path, options = {}) {
@@ -98,7 +102,94 @@ async function demoAudit(action, target, result, detail = "") {
 
 /* ---------------------------------------------------------------- rendering */
 function render() {
-  renderKpis(); renderDevices(); renderHeal(); renderEvidence(); renderEvents(); renderAudit();
+  renderKpis(); renderCameras(); renderDevices(); renderHeal(); renderEvidence(); renderEvents(); renderAudit();
+}
+
+/* Camera wall. Tiles are built once per camera and then only restyled, so the video keeps playing across renders. */
+function cameraTile(c) {
+  const name = c.camera;
+  const clip = DEMO ? footageFor(c) : null;
+  let media;
+  if (clip) {
+    media = el("video", { src: `demo/${clip}.mp4`, poster: `demo/${clip}.jpg`, muted: "", loop: "", autoplay: "", playsinline: "",
+                          preload: "auto", "aria-label": `Recorded footage from ${name}` });
+    media.muted = true;
+  } else if (DEMO) {
+    media = el("div", { class: "cam-nofeed", text: `${name} is live in the NVR. This demo has no recorded footage for that stream name.` });
+  } else {
+    media = el("img", { alt: `Latest frame from ${name}` });
+  }
+  return el("div", { class: "cam", id: `cam-${name}` }, media,
+    el("div", { class: "cam-top" }, el("span", {}, el("span", { class: "cam-state", text: "LIVE" }), " ", el("b", { text: name })),
+      el("span", { class: "cam-clock" })),
+    el("div", { class: "cam-signal" }, el("b", { text: "NO SIGNAL" }), el("span", { class: "cam-timer" })),
+    el("div", { class: "cam-det" }));
+}
+
+function renderCameras() {
+  const wall = $("camera-wall");
+  const names = state.cameras.map((c) => c.camera);
+  for (const c of state.cameras) {
+    if (!$(`cam-${c.camera}`)) {
+      const tile = cameraTile(c);
+      if (wall.childElementCount && $("cam-placeholder")) wall.insertBefore(tile, $("cam-placeholder")); else wall.append(tile);
+      if (state.ready) tile.classList.add("added");
+    }
+  }
+  // Demo: an empty slot for the camera the onboarding form adds.
+  const pending = DEMO && !names.includes("parking_lot");
+  if (pending && !$("cam-placeholder")) wall.append(el("div", { class: "cam empty", id: "cam-placeholder",
+    text: "parking_lot: not onboarded yet. Use \"Onboard a camera\" below and its feed appears here." }));
+  if (!pending) $("cam-placeholder")?.remove();
+  for (const name of names) {
+    const tile = $(`cam-${name}`);
+    const dark = state.dark.has(name), frozen = state.frozen.has(name);
+    tile.classList.toggle("dark", dark);
+    tile.classList.toggle("frozen", frozen && !dark);
+    tile.querySelector(".cam-state").textContent = dark ? "NO SIGNAL" : frozen ? "FROZEN" : "LIVE";
+    const v = tile.querySelector("video");
+    if (v) { if (frozen || dark) v.pause(); else if (v.paused) v.play().catch(() => {}); }
+  }
+}
+
+function grabFrame(name) {
+  // The real last frame the operator saw, for the evidence panel (same-origin video, so the canvas is readable).
+  const v = $(`cam-${name}`)?.querySelector("video");
+  if (!v || !v.videoWidth) return `demo/${name}.jpg`;
+  const canvas = el("canvas", { width: v.videoWidth, height: v.videoHeight });
+  canvas.getContext("2d").drawImage(v, 0, 0);
+  try { return canvas.toDataURL("image/jpeg", 0.85); } catch { return `demo/${name}.jpg`; }
+}
+
+function tickCameras() {
+  const clock = new Date().toISOString().slice(11, 19) + " UTC";
+  for (const t of document.querySelectorAll(".cam-clock")) t.textContent = clock;
+  for (const [name, since] of state.darkSince) {
+    const timer = $(`cam-${name}`)?.querySelector(".cam-timer");
+    if (timer) timer.textContent = `No video for ${(((performance.now() - since) / 1000) * (DEMO ? SPEED : 1)).toFixed(0)} s`;
+  }
+}
+
+let detTurn = 0;
+function tickDetections() {
+  // Shows the recorded Frigate detections for each camera, one at a time. Labels only: the recording has no box positions.
+  const live = state.cameras.filter((c) => !state.dark.has(c.camera) && !state.frozen.has(c.camera));
+  if (!live.length) return;
+  const c = live[detTurn++ % live.length];
+  const evs = state.events.filter((e) => e.camera === c.camera);
+  const box = $(`cam-${c.camera}`)?.querySelector(".cam-det");
+  if (!box || !evs.length) return;
+  const e = evs[detTurn % evs.length];
+  box.replaceChildren("Frigate: ", el("b", { text: `${e.label} ${Number(e.score).toFixed(2)}` }), ` ${e.phase === "new" ? "appeared" : "left view"} (recorded ${hhmmss(e.started_utc)})`);
+  box.classList.add("show");
+  setTimeout(() => box.classList.remove("show"), 3500);
+}
+
+function setDark(names, on) {
+  for (const n of names) {
+    if (on) { state.dark.add(n); if (!state.darkSince.has(n)) state.darkSince.set(n, performance.now()); }
+    else { state.dark.delete(n); state.darkSince.delete(n); }
+  }
 }
 
 function renderKpis() {
@@ -183,7 +274,7 @@ function renderEvidence() {
   const box = $("evidence");
   if (!ev) {
     box.replaceChildren(el("p", { class: "calm", text: DEMO
-      ? "No alert right now. Break a device or freeze the camera server (Device fleet panel) and watch this panel fill in."
+      ? "No alert right now. Cut a camera feed (Camera wall) or break a device (Device fleet) and watch this panel fill in."
       : "No alert right now." }));
     return;
   }
@@ -244,9 +335,10 @@ function renderPipeline(stages) {
 }
 
 /* ---------------------------------------------------------------- demo: replays */
-function timeline(title, steps, totalSeconds) {
-  // steps: [{at: seconds, text, run}] ; plays at SPEED x, the clock shows real seconds.
+function timeline(title, steps, totalSeconds, panel = "panel-devices") {
+  // steps: [{at: seconds, text, run}] ; plays at SPEED x, the clock shows real seconds. Shown in the panel being replayed.
   const box = $("timeline");
+  if (box.parentElement.id !== panel) $(panel).append(box);
   box.hidden = false;
   const clock = el("span", { class: "clock", text: "T+0.0 s" });
   const fill = el("div", { class: "fill" });
@@ -311,7 +403,7 @@ async function breakDevice(mode) {
       state.evidence.facts["Automatic action"] = `Power-cycled by self-healing; healthy ${fmt(heal.recovered)} after the failure`;
     } });
   }
-  await timeline(`${t.name}: ${d.device}`, steps, steps[steps.length - 1].at);
+  await timeline(`${t.name}: ${d.device}`, steps, steps[steps.length - 1].at, "panel-devices");
   state.busy = false;
 }
 
@@ -321,10 +413,12 @@ async function freezeCameraServer() {
   const s = D.measured.selfHealing?.service;
   const cams = state.cameras.map((c) => c.camera);
   const first = cams[0];
+  let lastFrame = null;
   const steps = [
-    { at: 0, text: "Camera server (MediaMTX) frozen: still running, but not answering. Docker's restart policy can't see this.", run: () => {} },
-    { at: 10, text: "Cameras go dark", run: () => { cams.forEach((c) => state.dark.add(c));
-      state.evidence = { title: `CameraOffline: ${first}`, sev: "crit", sevText: "Critical", camera: first, image: `demo/${first}.jpg`, dark: true, facts: {
+    { at: 0, text: "Camera server (MediaMTX) frozen: still running, but not answering. Docker's restart policy can't see this. The picture stops on its last frame.", run: () => {
+      lastFrame = grabFrame(first); cams.forEach((c) => state.frozen.add(c)); } },
+    { at: 10, text: "Cameras go dark", run: () => { setDark(cams, true);
+      state.evidence = { title: `CameraOffline: ${first}`, sev: "crit", sevText: "Critical", camera: first, image: lastFrame, dark: true, facts: {
         Camera: first, "What it shows": "Last frame before the feed stopped", "Also firing": "ServiceDown: cameras (the camera server stopped responding)",
         "Automatic action": "Waiting for the alerts" } }; } },
     { at: s.alert, text: "ServiceDown alert fired", run: () => { state.alerts.push({ name: "ServiceDown", target: "cameras" }); } },
@@ -335,14 +429,48 @@ async function freezeCameraServer() {
       state.evidence.facts["Automatic action"] = "Camera server restarted. The dark camera itself went to a person: it could be tampering, so it is never just restarted.";
     } },
     { at: s.recovered, text: `Cameras streaming again: ${fmt(s.recovered)} from failure to fixed. The camera alert stays with a person to review the footage.`, run: () => {
-      state.dark.clear();
+      setDark(cams, false); state.frozen.clear();
       state.alerts = state.alerts.filter((a) => a.name !== "ServiceDown");
       const h = [...state.heal].reverse().find((x) => x.target === "cameras" && x.result === "running");
       Object.assign(h, { result: "fixed", fix_seconds: s.recovered - s.alert, time_utc: nowIso() });
       state.evidence.dark = false; state.evidence.sev = "warn"; state.evidence.sevText = "Needs review";
     } },
   ];
-  await timeline("Freeze the camera server", steps, s.recovered);
+  await timeline("Freeze the camera server", steps, s.recovered, "panel-cameras");
+  state.busy = false;
+}
+
+async function cutCamera(name = "front_gate") {
+  // A single feed cut: possible tampering. Timings from the camera outage benchmark (10 feed cuts on AWS).
+  if (state.busy || !D.measured.cameraOutage || !state.cameras.some((c) => c.camera === name)) return;
+  state.busy = true;
+  const m = D.measured.cameraOutage;
+  const loc = state.cameras.find((c) => c.camera === name)?.location || name;
+  $("panel-cameras").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  let lastFrame = null;
+  const steps = [
+    { at: 0, text: `${name} feed cut (someone covers, unplugs or cuts the camera)`, run: () => {
+      lastFrame = grabFrame(name); state.frozen.add(name); setDark([name], true);
+      state.evidence = { title: `Feed lost: ${name}`, sev: "warn", sevText: "Confirming", camera: name, image: lastFrame, dark: true, facts: {
+        Camera: `${name} - ${loc}`, "What it shows": "The last frame before the feed was cut",
+        Status: "Frigate gets no frames; the alert rule waits a full minute to confirm it is not a blip" } }; } },
+    { at: m.alert, text: "CameraOffline alert fired (1-minute confirmation window plus scrape and rule intervals)", run: () => {
+      state.alerts.push({ name: "CameraOffline", target: name });
+      state.heal.push({ time_utc: nowIso(), alertname: "CameraOffline", action: "escalate", target: name, result: "escalated",
+        detail: "a dark camera may be tampering: keep the evidence, send a person" });
+      Object.assign(state.evidence, { title: `CameraOffline: ${name}`, sev: "crit", sevText: "Critical" });
+      state.evidence.facts.Status = `Alert fired ${fmt(m.alert)} after the cut`;
+      state.evidence.facts["Automatic action"] = "None, on purpose: a dark camera could be tampering. Sent to a person with this frame as evidence.";
+    } },
+    { at: m.alert, text: "A person takes over. In the benchmark the feed was restored as soon as the alert fired.", run: () => {
+      setDark([name], false); state.frozen.delete(name); state.evidence.dark = false; } },
+    { at: m.alert + m.clear, text: `Feed back and alert cleared ${fmt(m.clear)} after it returned`, run: () => {
+      state.alerts = state.alerts.filter((a) => !(a.name === "CameraOffline" && a.target === name));
+      Object.assign(state.evidence, { sev: "warn", sevText: "Needs review" });
+      state.evidence.facts.Status = `Feed restored; alert cleared ${fmt(m.clear)} later. The evidence stays for review.`;
+    } },
+  ];
+  await timeline(`Cut the ${name} feed`, steps, m.alert + m.clear, "panel-cameras");
   state.busy = false;
 }
 
@@ -473,9 +601,38 @@ function loadDemo() {
   $("user-label").textContent = "Signed in as";
   $("break-controls").hidden = false; $("tamper-btn").hidden = false;
   $("deploy-controls").hidden = !D.deploys;                       // only replays what was measured
-  document.querySelector('[data-break="service"]').hidden = !D.measured.selfHealing;
+  document.querySelectorAll('[data-break="service"]').forEach((b) => { b.hidden = !D.measured.selfHealing; });
+  $("cut-btn").hidden = !D.measured.cameraOutage;
+  $("camera-controls").hidden = false;
+  $("cam-sub").textContent = "Recorded footage from the lab's virtual cameras: the same video Frigate analysed on AWS";
+  $("cam-note").textContent = "Footage: a fixed street-crossing shot (CC0, Wikimedia Commons) played as virtual RTSP cameras, the stand-in for "
+    + "physical cameras. Detection labels are recorded Frigate events for each camera; their timing is not synced to this clip.";
   $("app").hidden = false;
   renderStatic(); render();
+  state.ready = true;
+  startCameraClocks();
+}
+
+function startCameraClocks() {
+  tickCameras();
+  setInterval(tickCameras, 250);
+  setInterval(tickDetections, 4500);
+}
+
+async function refreshCameraFrames() {
+  // Live mode: the latest frame of each camera, through the authenticated snapshot endpoint (refreshed with each poll).
+  for (const c of state.cameras) {
+    const img = $(`cam-${c.camera}`)?.querySelector("img");
+    if (!img) continue;
+    try {
+      const resp = await fetch(`/cameras/${encodeURIComponent(c.camera)}/snapshot`, { headers: { Authorization: `Bearer ${state.token}` } });
+      if (!resp.ok) { setDark([c.camera], true); continue; }
+      setDark([c.camera], false);
+      const old = img.src;
+      img.src = URL.createObjectURL(await resp.blob());
+      if (old.startsWith("blob:")) URL.revokeObjectURL(old);
+    } catch { setDark([c.camera], true); }
+  }
 }
 
 function switchRole(role) {
@@ -494,6 +651,8 @@ async function refreshLive() {
     const latest = [...state.heal].reverse().find((h) => h.result === "escalated" || h.result === "fixed" || h.result === "failed");
     if (latest) await liveEvidence(latest);
     render();
+    await refreshCameraFrames();
+    renderCameras(); renderKpis();
   } catch (e) { console.warn(e); }
 }
 
@@ -522,7 +681,10 @@ async function signIn(ev) {
     $("login").hidden = true; $("app").hidden = false; $("logout-btn").hidden = false;
     $("user-label").textContent = `Signed in as ${state.user} - role: ${state.role}`;
     renderStatic();
+    $("cam-sub").textContent = "Latest frame from each camera, refreshed every 5 seconds";
     await refreshLive();
+    state.ready = true;
+    if (!state.clocks) { state.clocks = true; startCameraClocks(); }
     state.poll = setInterval(refreshLive, 5000);
   } catch (e) { $("login-error").textContent = e.status === 401 ? "Wrong username or password." : `Sign-in failed: ${e.message}`; }
 }
@@ -538,6 +700,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("verify-btn").addEventListener("click", verify);
   $("tamper-btn").addEventListener("click", tamper);
   $("role-select").addEventListener("change", (e) => switchRole(e.target.value));
+  $("cut-btn").addEventListener("click", () => cutCamera("front_gate"));
   for (const b of document.querySelectorAll("[data-break]")) b.addEventListener("click", () => (b.dataset.break === "service" ? freezeCameraServer() : breakDevice(b.dataset.break)));
   for (const b of document.querySelectorAll("[data-deploy]")) b.addEventListener("click", () => deploy(b.dataset.deploy));
   $("logout-btn").addEventListener("click", signOut);
@@ -546,5 +709,5 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // Used by the guided tour (tour.js).
-window.Portal = { DEMO, state, breakDevice, freezeCameraServer, switchRole, tamper, verify, deploy,
+window.Portal = { DEMO, state, breakDevice, freezeCameraServer, cutCamera, switchRole, tamper, verify, deploy,
   onboardDemo: () => $("onboard-form").requestSubmit(), isBusy: () => state.busy };

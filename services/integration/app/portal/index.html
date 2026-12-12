@@ -51,6 +51,17 @@
       <div class="kpi" id="kpi-heal"><span class="kpi-label">Fixed without a human</span><span class="kpi-value"><b id="k-heal">-</b></span><span class="kpi-note" id="k-heal-note"></span></div>
     </section>
 
+    <section class="panel" id="panel-cameras">
+      <div class="panel-head"><h2>Camera wall</h2><span class="muted" id="cam-sub">What the site's cameras see right now</span></div>
+      <div id="camera-wall" class="camwall"></div>
+      <div class="controls" id="camera-controls" hidden>
+        <span>Cause a camera outage:</span>
+        <button class="btn" id="cut-btn" type="button">Cut the front_gate feed</button>
+        <button class="btn" data-break="service" type="button">Freeze the camera server</button>
+      </div>
+      <p class="muted small cam-note" id="cam-note"></p>
+    </section>
+
     <section class="grid two">
       <article class="panel" id="panel-evidence">
         <div class="panel-head"><h2>What caused this alert</h2><span class="muted">Evidence for the latest alert: what broke, what the platform saw, what it did</span></div>
@@ -73,7 +84,6 @@
           <button class="btn" data-break="crash" type="button">Crash</button>
           <button class="btn" data-break="hang" type="button">Power cut</button>
           <button class="btn" data-break="silent" type="button">Frozen sensor</button>
-          <button class="btn" data-break="service" type="button">Freeze the camera server</button>
         </div>
         <div id="timeline" class="timeline" hidden></div>
       </article>

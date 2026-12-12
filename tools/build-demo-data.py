@@ -98,6 +98,9 @@ def main() -> None:
             "detection": detection,
             "selfHealing": self_healing,
             "onboarding": {"median_s": onb["automated"]["median_s"], "steps": onb["step_median_s"]},
+            # Camera feed cut: alert time and time to clear after the feed returns (step 7 benchmark, 10 trials on AWS).
+            "cameraOutage": {"alert": metrics["camera_outage_alerting"]["detect_s"]["median"],
+                             "clear": metrics["camera_outage_alerting"]["clear_s"]["median"]},
         },
         "deploys": deploy_data,
         "windows": {

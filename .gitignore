@@ -48,3 +48,6 @@ stack/media/*.mp4
 
 # Saved Terraform plans can contain sensitive values
 *.tfplan
+
+# Private career notes: never commit
+fluidstack-*.md

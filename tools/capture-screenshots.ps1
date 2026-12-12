@@ -70,11 +70,16 @@ try {
     if (-not $Only -or $Only -eq "portal") {
         Write-Host "Portal demo..."
         Open-Page $PortalUrl 1440 900 4000
-        $null = Invoke-Js "document.getElementById('tour-skip').click()"
+        $null = Invoke-Js "document.getElementById('tour-skip').click()" 2500   # let the camera clips load
         Save-Shot "portal-overview.png" -FullPage
+        # A camera feed cut, captured while the feed is dark (alert not yet fired), with the camera wall and evidence in view.
+        $null = Invoke-Js "window.Portal.cutCamera('front_gate'); document.getElementById('panel-cameras').scrollIntoView({block: 'start'}); true" 4000
+        Save-Shot "portal-camera-outage.png"
+        $null = Invoke-Js "new Promise((r) => { const w = () => window.Portal.isBusy() ? setTimeout(w, 300) : r(true); w(); })" 500
+        $null = Invoke-Js "window.scrollTo(0, 0); true" 300
         # Tour stop on the device fleet, with a power cut replayed to the end.
         $null = Invoke-Js "document.getElementById('tour-btn').click()" 600
-        $null = Invoke-Js "for (let i = 0; i < 4; i++) document.getElementById('tour-next').click()" 1500
+        $null = Invoke-Js "for (let i = 0; i < 5; i++) document.getElementById('tour-next').click()" 1500
         $null = Invoke-Js "window.Portal.breakDevice('hang').then(() => true)" 1200
         Save-Shot "portal-tour-self-healing.png"
         $null = Invoke-Js "document.getElementById('tour-skip').click(); window.Portal.switchRole('admin'); window.Portal.tamper(); window.Portal.verify().then(() => document.getElementById('panel-audit').scrollIntoView({block: 'center'}))" 1200

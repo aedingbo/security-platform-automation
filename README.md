@@ -8,9 +8,11 @@
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-GitHub%20Actions-black)
 ![Observability](https://img.shields.io/badge/observability-Prometheus%20%7C%20Grafana-red)
 
-**Try the interactive demo:** https://aedingbo.github.io/security-platform-automation/ (the operator portal replaying data and incidents recorded on AWS, with a 3-minute guided tour).
+**Try the interactive demo:** https://aedingbo.github.io/security-platform-automation/ (the operator portal replaying data and incidents recorded on AWS, with a 3-minute guided tour). Cut a camera feed, break a device, freeze a service or ship a broken release, and watch the platform detect, fix or escalate it on the measured timings.
 
-[![Operator portal](docs/images/portal-overview.png)](https://aedingbo.github.io/security-platform-automation/)
+[![A camera feed cut in the operator portal: the feed goes dark, the alert is confirmed and escalated to a person with the last frame as evidence](docs/images/portal-camera-outage.png)](https://aedingbo.github.io/security-platform-automation/)
+
+*A camera feed cut, replayed on the measured timings. [Full page screenshot](docs/images/portal-overview.png).*
 
 ---
 

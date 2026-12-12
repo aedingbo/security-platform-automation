@@ -29,6 +29,14 @@
              many incidents the platform fixed on its own. Each one is backed by Prometheus metrics, and the alerts
              go through Alertmanager.</p>`,
       jd: "Monitoring with Prometheus and Grafana" },
+    { target: "panel-cameras", title: "The camera wall",
+      body: `<p>This is the footage the lab's cameras streamed to Frigate, the open-source video recorder standing in for a
+             commercial system like Genetec. Frigate watches each feed and reports detections, which flash on the video.</p>
+             <p>Press the button to cut the front gate camera, as someone tampering with it would. The picture stops on its last
+             frame, goes dark, and after a deliberate one-minute check the CameraOffline alert fires (84.3 s median in 10 trials on AWS).
+             It is <b>never</b> fixed automatically: a person gets the last frame as evidence.</p>`,
+      try: { label: "Cut the front_gate feed", run: () => P.cutCamera("front_gate") },
+      jd: "Physical security platforms: cameras and video management" },
     { target: "panel-devices", title: "100 IoT devices, three ways to notice a failure",
       body: `<p>Each dot is a simulated door sensor, badge reader, motion or temperature sensor talking MQTT, like real
              hardware. Failures are caught in three layers:</p>
@@ -54,7 +62,8 @@
     { target: "panel-evidence", title: "What caused this alert",
       body: `<p>Instead of only "camera offline", the alert comes with its evidence: the last frame before the feed went
              dark, what else was firing, and what the platform already did about it.</p>
-             <p>Press the button to freeze the camera server and see a camera alert.</p>`,
+             <p>Press the button to freeze the camera server. Every feed freezes, then goes dark; self-healing restarts the server,
+             while the dark-camera alert still goes to a person.</p>`,
       try: { label: "Freeze the camera server", run: () => P.freezeCameraServer() },
       jd: "Physical security: cameras and video management" },
     { target: "panel-onboard", title: "Tooling for non-engineers: onboard a camera",

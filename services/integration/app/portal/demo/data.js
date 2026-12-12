@@ -2317,6 +2317,10 @@ window.DEMO_DATA = {
     "wait_recording": 0.01,
     "write_inventory": 0.0
    }
+  },
+  "cameraOutage": {
+   "alert": 84.3,
+   "clear": 14.7
   }
  },
  "deploys": {
