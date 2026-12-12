@@ -608,9 +608,10 @@ function loadDemo() {
   document.querySelectorAll('[data-break="service"]').forEach((b) => { b.hidden = !D.measured.selfHealing; });
   $("cut-btn").hidden = !D.measured.cameraOutage;
   $("camera-controls").hidden = false;
-  $("cam-sub").textContent = "Recorded footage from the lab's virtual cameras: the same video Frigate analysed on AWS";
-  $("cam-note").textContent = "Footage: a fixed street-crossing shot (CC0, Wikimedia Commons) played as virtual RTSP cameras, the stand-in for "
-    + "physical cameras. Detection labels are recorded Frigate events for each camera; their timing is not synced to this clip.";
+  $("cam-sub").textContent = "Recorded footage: three views cut from the street scene Frigate analysed on AWS";
+  $("cam-note").textContent = "Footage: one recorded street-crossing video (CC0, Wikimedia Commons), cropped into three separate views and played as "
+    + "virtual RTSP cameras, the stand-in for physical cameras. Detection labels are recorded Frigate events for each camera; "
+    + "their timing is not synced to these clips.";
   $("app").hidden = false;
   renderStatic(); render();
   state.ready = true;
